@@ -77,7 +77,7 @@ while IFS= read -r line; do case $line in
   *'start error: '*) printf '%s\n' "${line##*start error: }" | sed 's/^new proxy \[[^]]*\] error: //' >&2; FAILED=1; kill "$PID" 2>/dev/null || true;;
   *'server failed: '*) printf '%s\n' "${line##*server failed: }" | sed 's/^register control error: //; s/\.\{0,1\}\. With loginFailExit.*/./' >&2; FAILED=1;;
   *'connect to local service'*) echo "Nothing answers on localhost:$LOCAL." >&2;;
-  *'connect to server error'*) ;;
+  *'connect to server error'*|*'pool is full'*) ;;   # the second: frp had more spare connections than it needs
   *'[W]'*|*'[E]'*) printf '%s\n' "$line" | sed 's/^.*\[[WE]\] *\(\[[^]]*\] *\)*//' >&2;;
 esac; done < "$PIPE"
 exit $FAILED

@@ -116,7 +116,7 @@ try {
     }
     elseif ($line -match 'server failed: (.+)$') { [Console]::Error.WriteLine(($Matches[1] -replace '^register control error: ' -replace '\.?\. With loginFailExit.*', '.')); $failed = $true }
     elseif ($line -like '*connect to local service*') { [Console]::Error.WriteLine("Nothing answers on localhost:$local.") }
-    elseif ($line -like '*connect to server error*') { }
+    elseif ($line -like '*connect to server error*' -or $line -like '*pool is full*') { }   # the second: frp had more spare connections than it needs
     elseif ($line -match '\[[WE]\]\s*(?:\[[^\]]*\]\s*)*(.+)$') { [Console]::Error.WriteLine($Matches[1]) }
   }
 } finally { Remove-Item $file -ErrorAction SilentlyContinue }
