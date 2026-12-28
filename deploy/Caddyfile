@@ -1,0 +1,65 @@
+# ocivm0. Caddy uses only the server's own network address: other services hold 443 on their private one.
+{
+	default_bind 10.0.0.205
+	on_demand_tls {
+		ask http://127.0.0.1:9100/certificate
+	}
+	servers {
+		protocols h1 h2
+	}
+}
+
+(safe) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+}
+
+# My Apps: the store, its accounts and sync, and the Crew game files
+store.ngrol.de, apps.ngrol.de {
+	import safe
+	handle /v1* {
+		reverse_proxy 127.0.0.1:8084 {
+			flush_interval -1
+		}
+	}
+	handle_path /crew/* {
+		root * /srv/crew-assets
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8083
+	}
+}
+
+# The website of the tunnel server, and what the tunnel command asks
+frp.ngrol.de {
+	import safe
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:9101
+}
+
+ngrol.de, www.ngrol.de {
+	import safe
+	redir https://frp.ngrol.de{uri}
+}
+
+# Everyone's own address. A certificate is made only for names that belong to somebody.
+https:// {
+	tls {
+		on_demand
+	}
+	handle /__ngrol/open {
+		reverse_proxy 127.0.0.1:9100
+	}
+	handle {
+		forward_auth 127.0.0.1:9100 {
+			uri /gate
+		}
+		reverse_proxy 10.0.0.205:7080 {
+			flush_interval -1
+		}
+	}
+}

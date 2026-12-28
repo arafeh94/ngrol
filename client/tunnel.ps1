@@ -1,0 +1,106 @@
+# tunnel: a public address for a program on this computer.
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+$HomeUrl = 'https://frp.ngrol.de'
+$Dir = if ($env:NGROL_DIR) { $env:NGROL_DIR } else { Join-Path $env:LOCALAPPDATA 'ngrol' }
+
+function Stop-With($t) { [Console]::Error.WriteLine($t); exit 1 }
+function Show-Usage {
+  'tunnel login <token>          sign in on this computer (once)'
+  'tunnel 3000                   public https address for localhost:3000'
+  'tunnel tcp 22                 public TCP address for port 22'
+  'tunnel logout                 forget the token on this computer'
+  ''
+  '  --password                  ask visitors for a password (web only)'
+  '  --name <name>               another name, if your account allows it (web only)'
+  '  --host <host>               the host name your program expects, such as localhost:3000 (web only)'
+}
+# The token is kept encrypted for this Windows user.
+function Read-Token {
+  if (-not (Test-Path "$Dir\token")) { Stop-With 'Sign in first: tunnel login <token>' }
+  $s = (Get-Content -Raw "$Dir\token").Trim() | ConvertTo-SecureString
+  (New-Object Net.NetworkCredential('', $s)).Password
+}
+function Get-Account($token) {
+  try { Invoke-RestMethod -Method Post -Uri "$HomeUrl/cli/login" -Headers @{ Authorization = "Bearer $token" } -TimeoutSec 20 }
+  catch {
+    $e = $null
+    try { $e = ($_.ErrorDetails.Message | ConvertFrom-Json).error } catch {}
+    if (-not $e -and $_.Exception.Response) { try { $e = ((New-Object IO.StreamReader($_.Exception.Response.GetResponseStream())).ReadToEnd() | ConvertFrom-Json).error } catch {} }
+    if ($e) { Stop-With $e } else { Stop-With "Can't reach $HomeUrl." }
+  }
+}
+
+$a = @($args)
+if (-not $a.Count) { Show-Usage; exit 0 }
+New-Item -ItemType Directory -Force $Dir | Out-Null
+switch ($a[0]) {
+  'login' {
+    if ($a.Count -ne 2 -or $a[1] -notmatch '^[\w-]+$') { Stop-With 'Use: tunnel login <token>' }
+    $me = Get-Account $a[1]
+    ConvertTo-SecureString $a[1] -AsPlainText -Force | ConvertFrom-SecureString | Set-Content "$Dir\token"
+    if (-not (Test-Path "$Dir\machine")) { [guid]::NewGuid().ToString('N') | Set-Content "$Dir\machine" }
+    "Signed in as $($me.name)."; exit 0
+  }
+  'logout' { Remove-Item "$Dir\token" -ErrorAction SilentlyContinue; 'Signed out.'; exit 0 }
+  { $_ -in 'help', '-h', '--help' } { Show-Usage; exit 0 }
+}
+
+$kind = 'http'
+if ($a[0] -in 'tcp', 'http') { $kind = [string]$a[0]; $a = @($a | Select-Object -Skip 1) }
+if (-not $a.Count -or $a[0] -notmatch '^\d{1,5}$' -or [int]$a[0] -lt 1 -or [int]$a[0] -gt 65535) { Show-Usage; exit 1 }
+$local = [int]$a[0]; $name = ''; $expects = ''; $env:NGROL_PASSWORD = ''
+for ($i = 1; $i -lt $a.Count; $i++) {
+  switch ($a[$i]) {
+    '--name' { $i++; $name = [string]$a[$i]; if ($name -cnotmatch '^[a-z0-9-]+$') { Stop-With 'A name uses small letters, digits and dashes.' } }
+    '--host' { $i++; $expects = [string]$a[$i]; if ($expects -notmatch '^[A-Za-z0-9.:-]+$') { Stop-With 'That host is not valid.' } }
+    '--password' {
+      $env:NGROL_PASSWORD = (New-Object Net.NetworkCredential('', (Read-Host 'Password for visitors' -AsSecureString))).Password
+      if (-not $env:NGROL_PASSWORD) { Stop-With 'The password is empty.' }
+      if ($env:NGROL_PASSWORD -match '["\\]') { Stop-With 'The password can''t contain " or \.' }
+    }
+    default { Stop-With "Unknown option: $_" }
+  }
+}
+if ($kind -eq 'tcp' -and ($name -or $expects -or $env:NGROL_PASSWORD)) { Stop-With 'Those options are for web addresses only.' }
+
+$env:NGROL_TOKEN = Read-Token
+$me = Get-Account $env:NGROL_TOKEN
+$web = if ($name) { $name } else { $me.name }
+$zone = $me.server.Substring($me.server.IndexOf('.') + 1)
+$address = if ($kind -eq 'http') { "https://$web.$zone" } else { $me.tcp }
+$lines = @(
+  "user = `"$($me.name)`""
+  "serverAddr = `"$($me.server)`""
+  "serverPort = $($me.port)"
+  'loginFailExit = true'
+  'log.disablePrintColor = true'
+  "transport.tls.serverName = `"$($me.server)`""
+  "transport.tls.trustedCaFile = `"$("$Dir\ca.crt" -replace '\\', '/')`""
+  'metadatas.token = "{{ .Envs.NGROL_TOKEN }}"'
+  "metadatas.machine = `"$((Get-Content "$Dir\machine").Trim())`""
+  '[[proxies]]'
+  "name = `"$kind-$local`""
+  "type = `"$kind`""
+  "localPort = $local"
+)
+if ($kind -eq 'http') { $lines += "subdomain = `"$web`""; $lines += "hostHeaderRewrite = `"$expects`"" } else { $lines += 'remotePort = 0' }
+if ($env:NGROL_PASSWORD) { $lines += 'metadatas.password = "{{ .Envs.NGROL_PASSWORD }}"' }
+$file = Join-Path $Dir "run-$PID.toml"
+[IO.File]::WriteAllText($file, ($lines -join "`n"))
+$failed = $false
+try {
+  & "$Dir\frpc.exe" -c $file | ForEach-Object {
+    $line = "$_"
+    if ($line -like '*start proxy success*') { "$address  ->  localhost:$local"; 'Press Ctrl+C to stop.' }
+    elseif ($line -match 'start error: (.+)$') {
+      [Console]::Error.WriteLine(($Matches[1] -replace '^new proxy \[[^\]]*\] error: ')); $failed = $true
+      Get-CimInstance Win32_Process -Filter "ParentProcessId = $PID AND Name = 'frpc.exe'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    }
+    elseif ($line -match 'server failed: (.+)$') { [Console]::Error.WriteLine(($Matches[1] -replace '^register control error: ' -replace '\.?\. With loginFailExit.*', '.')); $failed = $true }
+    elseif ($line -like '*connect to local service*') { [Console]::Error.WriteLine("Nothing answers on localhost:$local.") }
+    elseif ($line -like '*connect to server error*') { }
+    elseif ($line -match '\[[WE]\]\s*(?:\[[^\]]*\]\s*)*(.+)$') { [Console]::Error.WriteLine($Matches[1]) }
+  }
+} finally { Remove-Item $file -ErrorAction SilentlyContinue }
+if ($failed) { exit 1 }

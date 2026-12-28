@@ -1,0 +1,28 @@
+[Unit]
+Description=ngrol: accounts, limits and website of the tunnel server
+After=network-online.target
+Wants=network-online.target
+Before=frps.service
+
+[Service]
+User=ngrol
+Group=ngrol
+ExecStart=/opt/node/bin/node /opt/ngrol/server.js
+Restart=always
+RestartSec=3
+StateDirectory=ngrol
+StateDirectoryMode=0700
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

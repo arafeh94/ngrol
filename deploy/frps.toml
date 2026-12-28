@@ -1,0 +1,20 @@
+# The ngrol service decides who may connect (httpPlugins below). If it doesn't answer, frp refuses everyone.
+bindAddr = "10.0.0.205"
+bindPort = 7000
+proxyBindAddr = "10.0.0.205"
+vhostHTTPPort = 7080
+subDomainHost = "ngrol.de"
+allowPorts = [{ start = 20000, end = 20100 }]
+transport.maxPoolCount = 2
+transport.tls.force = true
+transport.tls.certFile = "/etc/frp/server.crt"
+transport.tls.keyFile = "/etc/frp/server.key"
+log.to = "console"
+log.level = "info"
+log.disablePrintColor = true
+
+[[httpPlugins]]
+name = "ngrol"
+addr = "127.0.0.1:9100"
+path = "/frp"
+ops = ["Login", "NewProxy", "CloseProxy", "Ping", "NewWorkConn", "NewUserConn"]
