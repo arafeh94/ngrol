@@ -72,7 +72,6 @@ test('an address closed on the website stays closed, with the reason', async () 
 test('two tunnels on one computer, for people whose limits allow it', async () => {
   const w = world(), p = w.store.add({ name: 'owner', email: 'a@example.com', admin: true }), one = await w.login(p), two = await w.login(p); assert.equal(two.reject, false);
   assert.equal((await w.open(one, p)).reject, false); assert.equal((await w.open(two, p, { proxy_name: 'owner.instructwin', subdomain: 'instructwin' })).content.subdomain, 'instructwin'); assert.match((await w.open(two, p)).reject_reason, /another window/);
-  assert.throws(() => w.store.add({ name: 'instructwin', email: 'i@example.com' }), /kept/);
   const s = w.store.add({ ...sara, limits: { addresses: 3 } }); assert.equal((await w.login(s)).reject, false); assert.equal((await w.login(s)).reject, false); assert.match((await w.login(s, { metas: { token: w.store.unbox(s.token_box), machine: 'm2' } })).reject_reason, /1 computer/);
 });
 test('addresses are under frp.ngrol.de, and nothing directly under ngrol.de', async () => {

@@ -12,7 +12,6 @@ export const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 export const LIMITS = { traffic: 500_000_000, requests: 100, addresses: 1, computers: 1, connections: 10, speed: 100_000 };
 const FREE = Object.fromEntries(Object.keys(LIMITS).map(k => [k, null]));
 export const RESERVED = new Set(['frpc', 'frp', 'ngrol', 'tunnel', 'store', 'www', 'adguard', 'apps', 'api', 'admin', 'mail', 'ns', 'cloud', 'vault', 'nextcloud', 'vaultwarden', 'dns', 'root', 'support', 'help', 'login', 'status']);
-export const OWNERS = new Set(['instructwin', 'arafeh']);   // names only the owner may use, for their own addresses
 export const PORTS = [20000, 20100];
 
 export class Refused extends Error { constructor(text, status = 400) { super(text); this.status = status; } }
@@ -67,7 +66,7 @@ export class Store {
   add({ name, email, admin = false, limits = {} }) {
     name = String(name ?? '').trim().toLowerCase(); email = String(email ?? '').trim().toLowerCase();
     if (!/^[a-z][a-z0-9]{1,19}$/.test(name)) throw new Refused('A name has 2 to 20 letters and digits, and starts with a letter.');
-    if (RESERVED.has(name) || OWNERS.has(name)) throw new Refused('That name is kept for the server. Choose another one.');
+    if (RESERVED.has(name)) throw new Refused('That name is kept for the server. Choose another one.');
     if (this.byName(name)) throw new Refused('That name is taken.', 409);
     email = this.goodEmail(email);
     const used = new Set(this.all('SELECT port FROM people').map(r => r.port)); let port = null;

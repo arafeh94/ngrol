@@ -2,7 +2,7 @@
 // Caddy asks here for every web request, and the meter reads the live connections from the system.
 import { execFile } from 'node:child_process';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { day, OWNERS, PORTS, RESERVED, sha } from './store.js';
+import { day, PORTS, RESERVED, sha } from './store.js';
 
 const run = (cmd, args) => new Promise((ok, no) => execFile(cmd, args, { maxBuffer: 32 << 20, timeout: 8000 }, (e, out) => e ? no(e) : ok(out)));
 const QUIET = 75_000;           // a computer that said nothing for this long is gone (it reports every 30 seconds)
@@ -134,7 +134,7 @@ export class Engine {
     a.requests++; this.store.use(p.id, { requests: 1 }); this.seen(p.id, a.host, ip); return { status: 200 };
   }
   nameOf(host) { host = String(host ?? '').toLowerCase().split(':')[0]; const end = `.${this.zone}`; return host.endsWith(end) && !host.slice(0, -end.length).includes('.') ? host.slice(0, -end.length) : null; }
-  mayHaveCertificate(host) { const n = this.nameOf(host); return !!n && !RESERVED.has(n) && (this.hosts.has(n) || OWNERS.has(n) || this.store.byName(n)?.state === 'active'); }
+  mayHaveCertificate(host) { const n = this.nameOf(host); return !!n && !RESERVED.has(n) && (this.hosts.has(n) || this.store.byName(n)?.state === 'active'); }
   pass(a, until) { return `${until}.${createHmac('sha256', this.passKey).update(`${a.host}|${a.locked}|${until}`).digest('base64url')}`; }
   passed(a, cookie) { const v = /(?:^|;\s*)__Host-ngrol=([\w.-]+)/.exec(cookie ?? '')?.[1], until = Number(v?.split('.')[0]); if (!(until > this.now())) return false; const x = Buffer.from(v), y = Buffer.from(this.pass(a, until)); return x.length === y.length && timingSafeEqual(x, y); }
   unlock(host, password, ip) {
