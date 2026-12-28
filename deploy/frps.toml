@@ -4,6 +4,7 @@ bindPort = 7000
 proxyBindAddr = "10.0.0.205"
 vhostHTTPPort = 7080
 subDomainHost = "ngrol.de"
+custom404Page = "/etc/frp/silent.html"
 allowPorts = [{ start = 20000, end = 20100 }]
 transport.maxPoolCount = 2
 transport.tls.force = true

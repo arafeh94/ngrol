@@ -63,6 +63,7 @@ metadatas.machine = "$(cat "$DIR/machine")"
 [[proxies]]
 name = "$KIND-$LOCAL"
 type = "$KIND"
+localIP = "localhost"
 localPort = $LOCAL
 T
 if [ "$KIND" = http ]; then printf 'subdomain = "%s"\nhostHeaderRewrite = "%s"\n' "${WANT:-$NAME}" "$EXPECTS"; else echo 'remotePort = 0'; fi

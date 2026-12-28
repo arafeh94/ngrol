@@ -31,7 +31,7 @@ sudo rm -rf /opt/ngrol.new; sudo mkdir /opt/ngrol.new; sudo cp server/*.js serve
 [ ! -d server/site ] || sudo cp -r server/site/. /opt/ngrol.new/site/
 sudo chown -R root:root /opt/ngrol.new; sudo chmod -R u=rwX,go=rX /opt/ngrol.new; sudo rm -rf /opt/ngrol.old; [ ! -d /opt/ngrol ] || sudo mv /opt/ngrol /opt/ngrol.old; sudo mv /opt/ngrol.new /opt/ngrol
 sudo test -e /etc/frp/frps.toml.first || sudo cp -p /etc/frp/frps.toml /etc/frp/frps.toml.first
-sudo install -o root -g frp -m 640 deploy/frps.toml /etc/frp/frps.toml; sudo install -m 644 deploy/ngrol.service /etc/systemd/system/ngrol.service
+sudo install -o root -g root -m 644 deploy/silent.html /etc/frp/silent.html; sudo install -o root -g frp -m 640 deploy/frps.toml /etc/frp/frps.toml; sudo install -m 644 deploy/ngrol.service /etc/systemd/system/ngrol.service
 sudo sed -i 's/^After=.*/After=network-online.target ngrol.service/' /etc/systemd/system/frps.service
 sudo -u frp /usr/local/bin/frps verify -c /etc/frp/frps.toml; caddy validate --config deploy/Caddyfile --adapter caddyfile 2>&1 | tail -1
 sudo install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile

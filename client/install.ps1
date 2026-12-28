@@ -11,8 +11,11 @@
     $t = Join-Path $d ($f[1] + '.new')
     Invoke-WebRequest -UseBasicParsing "$b/$($f[0])" -OutFile $t
     if ((Get-FileHash $t -Algorithm SHA256).Hash -ne $sums[$f[0]]) { Remove-Item $t; throw "The download of $($f[0]) is damaged. Try again." }
-    Move-Item -Force $t (Join-Path $d $f[1])
+    $to = Join-Path $d $f[1]   # a running tunnel keeps its file; Windows lets us move that one aside
+    if (Test-Path $to) { Move-Item $to "$to.$([guid]::NewGuid().ToString('N')).old" }
+    Move-Item $t $to
   }
+  Get-ChildItem $d -Filter '*.old' | Remove-Item -Force -ErrorAction SilentlyContinue
   Remove-Item "$d\tunnel.cmd", "$d\tunnel.ps1" -ErrorAction SilentlyContinue   # its first name
   $p = [string][Environment]::GetEnvironmentVariable('Path', 'User')
   if (($p -split ';') -notcontains $d) { [Environment]::SetEnvironmentVariable('Path', ($p.TrimEnd(';') + ";$d").TrimStart(';'), 'User') }

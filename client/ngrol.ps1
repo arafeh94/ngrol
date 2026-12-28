@@ -4,6 +4,8 @@ $ErrorActionPreference = 'Stop'
 $HomeUrl = 'https://frpc.ngrol.de'
 $Dir = if ($env:NGROL_DIR) { $env:NGROL_DIR } else { Join-Path $env:LOCALAPPDATA 'ngrol' }
 
+$Here = $PSScriptRoot   # the programs are beside this file; the token and the settings are in $Dir
+
 function Stop-With($t) { [Console]::Error.WriteLine($t); exit 1 }
 function Show-Usage {
   'ngrol login <token>           sign in on this computer (once)'
@@ -33,6 +35,16 @@ function Get-Account($token) {
 }
 
 $a = @($args)
+if ($a.Count -eq 1 -and $a[0] -eq '--ask') {   # opened from the Start menu or My Apps: ask instead of explaining
+  if (-not (Test-Path "$Dir\token")) {
+    "Your token is on $HomeUrl"
+    $t = (Read-Host 'Token').Trim() -replace '^ngrol login\s+'
+    if (-not $t) { exit 1 }
+    & "$Here\ngrol.ps1" login $t; if ($LASTEXITCODE) { exit 1 }
+  }
+  $a = @((Read-Host 'Port of your program, such as 3000').Trim() -split '\s+' | Where-Object { $_ })
+  if (-not $a.Count) { exit 1 }
+}
 if (-not $a.Count) { Show-Usage; exit 0 }
 New-Item -ItemType Directory -Force $Dir | Out-Null
 switch ($a[0]) {
@@ -77,12 +89,13 @@ $lines = @(
   'loginFailExit = true'
   'log.disablePrintColor = true'
   "transport.tls.serverName = `"$($me.server)`""
-  "transport.tls.trustedCaFile = `"$("$Dir\ca.crt" -replace '\\', '/')`""
+  "transport.tls.trustedCaFile = `"$("$Here\ca.crt" -replace '\\', '/')`""
   'metadatas.token = "{{ .Envs.NGROL_TOKEN }}"'
   "metadatas.machine = `"$((Get-Content "$Dir\machine").Trim())`""
   '[[proxies]]'
   "name = `"$kind-$local`""
   "type = `"$kind`""
+  'localIP = "localhost"'   # some programs answer only on ::1, others only on 127.0.0.1
   "localPort = $local"
 )
 if ($kind -eq 'http') { $lines += "subdomain = `"$web`""; $lines += "hostHeaderRewrite = `"$expects`"" } else { $lines += 'remotePort = 0' }
@@ -93,7 +106,7 @@ $file = Join-Path $Dir "run-$PID.toml"
 [IO.File]::WriteAllText($file, ($lines -join "`n"))
 $failed = $false; $shown = $false
 try {
-  & "$Dir\frpc.exe" -c $file | ForEach-Object {
+  & "$Here\frpc.exe" -c $file | ForEach-Object {
     $line = "$_"
     if ($failed) { return }
     if ($line -match 'ngrol: (.+)$') { [Console]::Error.WriteLine(($Matches[1] -replace '\.?\. With loginFailExit.*', '.')); $failed = $true; Stop-Tunnel }

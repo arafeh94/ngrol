@@ -1,0 +1,15 @@
+{
+  "package": "com.arafeh.ngrol",
+  "name": "ngrol",
+  "tagline": "A public address for your program",
+  "description": "Gives a program on your PC its own https address on ngrol.de, so others can open it while it runs. Includes frpc. You need an invite from the owner of the server.",
+  "category": "Tools",
+  "color": "#1F3F7A",
+  "windows": {
+    "build": "python windows/build.py",
+    "folder": "dist/ngrol",
+    "install": "folder",
+    "path": "ngrol/ngrol.exe",
+    "minOs": 18362
+  }
+}
