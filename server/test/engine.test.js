@@ -75,3 +75,8 @@ test('two tunnels on one computer, for people whose limits allow it', async () =
   assert.throws(() => w.store.add({ name: 'instructwin', email: 'i@example.com' }), /kept/);
   const s = w.store.add({ ...sara, limits: { addresses: 3 } }); assert.equal((await w.login(s)).reject, false); assert.equal((await w.login(s)).reject, false); assert.match((await w.login(s, { metas: { token: w.store.unbox(s.token_box), machine: 'm2' } })).reject_reason, /1 computer/);
 });
+test('addresses are under frp.ngrol.de, and nothing directly under ngrol.de', async () => {
+  const w = world(); w.engine.zone = 'frp.ngrol.de'; const p = w.store.add(sara), r = await w.login(p); await w.open(r, p);
+  assert.equal(w.engine.gate({ host: 'sara.frp.ngrol.de', ip: '1.1.1.1' }).status, 200); assert.equal(w.engine.mayHaveCertificate('sara.frp.ngrol.de'), true);
+  for (const h of ['sara.ngrol.de', 'frp.ngrol.de', 'store.frp.ngrol.de', 'a.sara.frp.ngrol.de', 'sara.frp.ngrol.de.evil.com']) { assert.equal(w.engine.gate({ host: h, ip: '1.1.1.1' }).status, 404, h); assert.equal(w.engine.mayHaveCertificate(h), false, h); }
+});

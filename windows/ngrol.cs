@@ -11,8 +11,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("ngrol")]
 [assembly: AssemblyProduct("ngrol")]
 [assembly: AssemblyDescription("A public address for a program on this computer")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 static class Program {
     [DllImport("kernel32.dll")] static extern uint GetConsoleProcessList(uint[] ids, uint count);

@@ -18,7 +18,7 @@ field() { printf %s "$answer" | sed -n "s/.*\"$1\":\"\{0,1\}\([^\",}]*\).*/\1/p"
 account() {
   answer=$(curl -sS -m 20 -X POST -H "@$DIR/header" "$HOME_URL/cli/login") || die "Can't reach $HOME_URL."
   case $answer in *'"name"'*) ;; *'"error"'*) die "$(field error)";; *) die "The server gave no usable answer.";; esac
-  NAME=$(field name); SERVER=$(field server); PORT=$(field port); TCP=$(field tcp)
+  NAME=$(field name); SERVER=$(field server); PORT=$(field port); TCP=$(field tcp); ZONE=$(field url); ZONE=${ZONE#*.}
 }
 [ $# -gt 0 ] || { usage; exit 0; }
 umask 077; mkdir -p "$DIR"
@@ -46,7 +46,7 @@ while [ $# -gt 0 ]; do case $1 in
 [ "$KIND" = http ] || [ -z "$WANT$EXPECTS$NGROL_PASSWORD" ] || die "Those options are for web addresses only."
 [ -s "$DIR/token" ] || die "Sign in first: ngrol login <token>"
 account
-if [ "$KIND" = tcp ]; then ADDRESS=$TCP; else ADDRESS="https://${WANT:-$NAME}.${SERVER#*.}"; fi
+if [ "$KIND" = tcp ]; then ADDRESS=$TCP; else ADDRESS="https://${WANT:-$NAME}.$ZONE"; fi
 CONF="$DIR/run-$$.toml"; PIPE="$DIR/run-$$.log"; PID=
 clean() { [ -z "$PID" ] || kill "$PID" 2>/dev/null || true; rm -f "$CONF" "$PIPE"; }
 trap clean EXIT; trap 'exit 130' INT TERM HUP

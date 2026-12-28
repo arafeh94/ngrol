@@ -10,8 +10,8 @@ if (process.argv[2] === 'owner') {              // server.js owner <name> <email
   const [, , , name, email] = process.argv, p = store.byName(name) ?? store.add({ name, email, admin: true });
   console.log(`https://${home}/invite#${store.invite(p.id)}`); process.exit(0);
 }
-const engine = new Engine(store, { zone, frpPort });
+const engine = new Engine(store, { zone: `frp.${zone}`, frpPort });
 inside(engine).listen(Number(env.INSIDE ?? 9100), '127.0.0.1'); outside({ store, engine, home, files: env.FILES ?? new URL('./site', import.meta.url).pathname, frp: { host: home, port: frpPort } }).listen(Number(env.OUTSIDE ?? 9101), '127.0.0.1');
 const meter = async () => { try { await engine.meter(); } catch (e) { console.error('meter', e); } setTimeout(meter, 5000); }; meter();
 setInterval(() => store.tidy(), 6 * 3600_000).unref(); store.tidy();
-console.log(`ngrol ready for *.${zone}`);
+console.log(`ngrol ready for *.frp.${zone}`);

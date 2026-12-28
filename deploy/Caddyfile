@@ -46,8 +46,8 @@ ngrol.de, www.ngrol.de, frp.ngrol.de {
 	redir https://frpc.ngrol.de{uri}
 }
 
-# Everyone's own address. A certificate is made only for names that belong to somebody.
-https:// {
+# Everyone's own address: <name>.frp.ngrol.de. Names directly under ngrol.de are for the owner's services. A certificate is made only for names that belong to somebody.
+*.frp.ngrol.de {
 	tls {
 		on_demand
 	}

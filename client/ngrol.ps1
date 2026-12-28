@@ -80,7 +80,7 @@ if ($kind -eq 'tcp' -and ($name -or $expects -or $env:NGROL_PASSWORD)) { Stop-Wi
 $env:NGROL_TOKEN = Read-Token
 $me = Get-Account $env:NGROL_TOKEN
 $web = if ($name) { $name } else { $me.name }
-$zone = $me.server.Substring($me.server.IndexOf('.') + 1)
+$zone = $me.url.Substring($me.url.IndexOf('.') + 1)
 $address = if ($kind -eq 'http') { "https://$web.$zone" } else { $me.tcp }
 $lines = @(
   "user = `"$($me.name)`""

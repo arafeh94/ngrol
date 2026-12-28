@@ -34,7 +34,7 @@ export function inside(engine) {
 export function outside({ store, engine, home, files, frp = { host: home, port: 7000 }, now = Date.now }) {
   const tries = new Map(), TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ps1': 'text/plain; charset=utf-8', '.sh': 'text/plain; charset=utf-8', '.crt': 'text/plain', '.txt': 'text/plain' };
   const slow = (key, most) => { const t = tries.get(key), at = now(); if (tries.size > 20_000) tries.clear(); if (!t || t.until < at) return void tries.set(key, { n: 1, until: at + 15 * 60_000 }); if (++t.n > most) throw new Refused('Too many tries. Wait 15 minutes.', 429); };
-  const unset = p => p.email === `owner@${engine.zone}`;   // the first account is made before its email is known
+  const unset = p => p.email === 'owner@ngrol.de';   // the first account is made before its email is known
   const link = code => `https://${home}/invite#${code}`;
   const address = a => ({ id: a.id, kind: a.kind, url: a.kind === 'http' ? `https://${a.host}.${engine.zone}` : `${engine.zone}:${a.port}`, started: a.started, requests: a.requests, password: !!a.locked });
   const online = p => engine.of(p.id).map(s => ({ computer: s.computer, os: s.os, ip: s.peer.slice(0, s.peer.lastIndexOf(':')), started: s.started, addresses: [...s.addresses.values()].map(address) }));
