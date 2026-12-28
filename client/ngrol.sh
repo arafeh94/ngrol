@@ -61,7 +61,7 @@ transport.tls.trustedCaFile = "$DIR/ca.crt"
 metadatas.token = "{{ .Envs.NGROL_TOKEN }}"
 metadatas.machine = "$(cat "$DIR/machine")"
 [[proxies]]
-name = "$KIND-$LOCAL"
+name = "$KIND-$([ "$KIND" = http ] && echo "${WANT:-$NAME}" || echo "$LOCAL")"
 type = "$KIND"
 localIP = "localhost"
 localPort = $LOCAL

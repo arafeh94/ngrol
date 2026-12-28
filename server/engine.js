@@ -2,7 +2,7 @@
 // Caddy asks here for every web request, and the meter reads the live connections from the system.
 import { execFile } from 'node:child_process';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { day, PORTS, RESERVED, sha } from './store.js';
+import { day, OWNERS, PORTS, RESERVED, sha } from './store.js';
 
 const run = (cmd, args) => new Promise((ok, no) => execFile(cmd, args, { maxBuffer: 32 << 20, timeout: 8000 }, (e, out) => e ? no(e) : ok(out)));
 const QUIET = 75_000;           // a computer that said nothing for this long is gone (it reports every 30 seconds)
@@ -64,9 +64,9 @@ export class Engine {
       if (s === same || !o || o.quiet > QUIET) { await this.end(s); continue; }
       others.push(s);
     }
-    const most = this.store.limits(p).computers;
-    if (others.some(s => machine && s.machine === machine)) throw new Error('A tunnel is already running on this computer. Stop that one first.');
-    if (most !== null && others.length >= most) throw new Error(`You are already connected from ${others[0].computer || 'another computer'}. Your account allows ${most} computer${most === 1 ? '' : 's'} at a time.`);
+    const { computers: most, addresses } = this.store.limits(p), away = others.filter(s => !machine || s.machine !== machine), count = new Set(away.map(s => s.machine || s.run)).size;
+    if (away.length < others.length && addresses === 1) throw new Error('A tunnel is already running on this computer. Stop that one first.');
+    if (most !== null && count >= most) throw new Error(`You are already connected from ${away[0].computer || 'another computer'}. Your account allows ${most} computer${most === 1 ? '' : 's'} at a time.`);
     const session = { run: randomBytes(12).toString('hex'), person: p.id, peer: c.client_address, computer: String(c.hostname ?? '').slice(0, 80), machine, os: String(c.os ?? '').slice(0, 20), started: this.now(), seen: { down: 0, up: 0 }, addresses: new Map() };
     this.store.run('INSERT INTO sessions (run, person, peer, computer, machine, os, started) VALUES (?,?,?,?,?,?,?)', session.run, p.id, session.peer, session.computer, machine, session.os, session.started);
     this.live.set(session.run, session); return { ...c, user: p.name, run_id: session.run };
@@ -77,6 +77,7 @@ export class Engine {
     const s = this.session(c), p = this.store.person(s.person), limits = this.store.limits(p), no = this.why(p); if (no) throw new Error(no);
     if (!c.proxy_name?.startsWith(`${p.name}.`) || c.proxy_name.length > 80) throw new Error('That name is not allowed.');
     if (c.proxy_type !== 'http' && c.proxy_type !== 'tcp') throw new Error('Only web and TCP addresses are allowed here.');
+    if (this.of(p.id).some(x => x !== s && x.addresses.has(c.proxy_name))) throw new Error('This address is already open in another window.');
     const mine = this.of(p.id).flatMap(x => [...x.addresses.values()]).filter(a => a.proxy !== c.proxy_name);
     if (limits.addresses !== null && mine.length >= limits.addresses) throw new Error(`Your account allows ${limits.addresses} address${limits.addresses === 1 ? '' : 'es'} at a time.`);
     const out = { user: c.user, proxy_name: c.proxy_name, proxy_type: c.proxy_type, metas: {}, ...(limits.speed !== null && { bandwidth_limit: `${Math.max(1, Math.round(limits.speed / 1024))}KB`, bandwidth_limit_mode: 'server' }) };
@@ -133,7 +134,7 @@ export class Engine {
     a.requests++; this.store.use(p.id, { requests: 1 }); this.seen(p.id, a.host, ip); return { status: 200 };
   }
   nameOf(host) { host = String(host ?? '').toLowerCase().split(':')[0]; const end = `.${this.zone}`; return host.endsWith(end) && !host.slice(0, -end.length).includes('.') ? host.slice(0, -end.length) : null; }
-  mayHaveCertificate(host) { const n = this.nameOf(host); return !!n && !RESERVED.has(n) && (this.hosts.has(n) || this.store.byName(n)?.state === 'active'); }
+  mayHaveCertificate(host) { const n = this.nameOf(host); return !!n && !RESERVED.has(n) && (this.hosts.has(n) || OWNERS.has(n) || this.store.byName(n)?.state === 'active'); }
   pass(a, until) { return `${until}.${createHmac('sha256', this.passKey).update(`${a.host}|${a.locked}|${until}`).digest('base64url')}`; }
   passed(a, cookie) { const v = /(?:^|;\s*)__Host-ngrol=([\w.-]+)/.exec(cookie ?? '')?.[1], until = Number(v?.split('.')[0]); if (!(until > this.now())) return false; const x = Buffer.from(v), y = Buffer.from(this.pass(a, until)); return x.length === y.length && timingSafeEqual(x, y); }
   unlock(host, password, ip) {

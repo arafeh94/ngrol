@@ -93,7 +93,7 @@ $lines = @(
   'metadatas.token = "{{ .Envs.NGROL_TOKEN }}"'
   "metadatas.machine = `"$((Get-Content "$Dir\machine").Trim())`""
   '[[proxies]]'
-  "name = `"$kind-$local`""
+  "name = `"$kind-$(if ($kind -eq 'http') { $web } else { $local })`""
   "type = `"$kind`""
   'localIP = "localhost"'   # some programs answer only on ::1, others only on 127.0.0.1
   "localPort = $local"

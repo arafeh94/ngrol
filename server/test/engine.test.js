@@ -69,3 +69,9 @@ test('an address closed on the website stays closed, with the reason', async () 
   const w = world(), p = w.store.add(sara), r = await w.login(p); await w.open(r, p); await w.engine.close(w.engine.of(p.id)[0]);
   const again = await w.login(p, { run_id: r.content.run_id }); assert.equal(again.reject, true); assert.match(again.reject_reason, /^ngrol: .*closed on the website/); assert.equal((await w.login(p)).reject, false);
 });
+test('two tunnels on one computer, for people whose limits allow it', async () => {
+  const w = world(), p = w.store.add({ name: 'arafeh', email: 'a@example.com', admin: true }), one = await w.login(p), two = await w.login(p); assert.equal(two.reject, false);
+  assert.equal((await w.open(one, p)).reject, false); assert.equal((await w.open(two, p, { proxy_name: 'arafeh.instructwin', subdomain: 'instructwin' })).content.subdomain, 'instructwin'); assert.match((await w.open(two, p)).reject_reason, /another window/);
+  assert.throws(() => w.store.add({ name: 'instructwin', email: 'i@example.com' }), /kept/);
+  const s = w.store.add({ ...sara, limits: { addresses: 3 } }); assert.equal((await w.login(s)).reject, false); assert.equal((await w.login(s)).reject, false); assert.match((await w.login(s, { metas: { token: w.store.unbox(s.token_box), machine: 'm2' } })).reject_reason, /1 computer/);
+});
