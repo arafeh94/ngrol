@@ -10,6 +10,7 @@ ngrol tcp 22                  public TCP address for port 22
 ngrol logout                  forget the token on this computer
 
   --password                  ask visitors for a password (web only)
+  --allow-servers             also let in servers, such as webhooks; most bots are servers (web only)
   --name <name>               another name, if your account allows it (web only)
   --host <host>               the host name your program expects, such as localhost:3000 (web only)
 T
@@ -36,14 +37,15 @@ KIND=http; case $1 in tcp|http) KIND=$1; shift;; esac
 LOCAL=${1:-}; [ $# -eq 0 ] || shift
 case $LOCAL in ''|*[!0-9]*) usage >&2; exit 1;; esac
 { [ "$LOCAL" -ge 1 ] && [ "$LOCAL" -le 65535 ]; } || die "$LOCAL is not a port."
-WANT=; EXPECTS=; NGROL_PASSWORD=
+WANT=; EXPECTS=; SERVERS=; NGROL_PASSWORD=
 while [ $# -gt 0 ]; do case $1 in
   --name) [ $# -ge 2 ] || die "Use: --name <name>"; WANT=$2; shift 2; case $WANT in ''|*[!a-z0-9-]*) die "A name uses small letters, digits and dashes.";; esac;;
   --host) [ $# -ge 2 ] || die "Use: --host <host>"; EXPECTS=$2; shift 2; case $EXPECTS in ''|*[!A-Za-z0-9.:-]*) die "That host is not valid.";; esac;;
+  --allow-servers) SERVERS=yes; shift;;
   --password) shift; [ ! -t 0 ] || stty -echo; printf 'Password for visitors: ' >&2; IFS= read -r NGROL_PASSWORD || true; [ ! -t 0 ] || stty echo; echo >&2
     [ -n "$NGROL_PASSWORD" ] || die "The password is empty."; case $NGROL_PASSWORD in *[\"\\]*) die "The password can't contain \" or \\.";; esac;;
   *) die "Unknown option: $1";; esac; done
-[ "$KIND" = http ] || [ -z "$WANT$EXPECTS$NGROL_PASSWORD" ] || die "Those options are for web addresses only."
+[ "$KIND" = http ] || [ -z "$WANT$EXPECTS$SERVERS$NGROL_PASSWORD" ] || die "Those options are for web addresses only."
 [ -s "$DIR/token" ] || die "Sign in first: ngrol login <token>"
 account
 if [ "$KIND" = tcp ]; then ADDRESS=$TCP; else ADDRESS="https://${WANT:-$NAME}.$ZONE"; fi
@@ -67,6 +69,7 @@ localIP = "localhost"
 localPort = $LOCAL
 T
 if [ "$KIND" = http ]; then printf 'subdomain = "%s"\nhostHeaderRewrite = "%s"\n' "${WANT:-$NAME}" "$EXPECTS"; else echo 'remotePort = 0'; fi
+[ -z "$SERVERS" ] || echo 'metadatas.servers = "yes"'
 [ -z "$NGROL_PASSWORD" ] || echo 'metadatas.password = "{{ .Envs.NGROL_PASSWORD }}"'; } > "$CONF"
 NGROL_TOKEN=$(cat "$DIR/token"); export NGROL_TOKEN NGROL_PASSWORD
 mkfifo "$PIPE"; "$DIR/frpc" -c "$CONF" > "$PIPE" 2>&1 & PID=$!

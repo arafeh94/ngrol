@@ -45,6 +45,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS visits (person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE, address TEXT NOT NULL, ip TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, last INTEGER NOT NULL,
         PRIMARY KEY (person, address, ip, day));
       CREATE INDEX IF NOT EXISTS sessions_open ON sessions(ended); CREATE INDEX IF NOT EXISTS addresses_open ON addresses(ended);`);
+    if (!db.prepare('PRAGMA table_info(addresses)').all().some(c => c.name === 'servers')) db.exec('ALTER TABLE addresses ADD COLUMN servers INTEGER NOT NULL DEFAULT 0');   // open to hosting networks
     this.made = new Map();
   }
   q(sql) { let s = this.made.get(sql); if (!s) this.made.set(sql, s = this.db.prepare(sql)); return s; }

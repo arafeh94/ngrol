@@ -23,8 +23,8 @@ export const system = {
 };
 
 export class Engine {
-  constructor(store, { zone, frpPort = 7000, sys = system, now = Date.now } = {}) {
-    Object.assign(this, { store, zone, frpPort, sys, now });
+  constructor(store, { zone, frpPort = 7000, sys = system, now = Date.now, hosting = { has: () => false } } = {}) {
+    Object.assign(this, { store, zone, frpPort, sys, now, hosting });
     this.live = new Map();        // run -> { run, person, peer, computer, machine, os, started, seen: {down, up}, addresses: Map(proxy -> address) }
     this.hosts = new Map();       // web name -> address
     this.minutes = new Map(); this.strangers = new Map(); this.pending = new Map(); this.passKey = randomBytes(32); this.wrong = new Map(); this.guests = new Map(); this.shut = new Map();
@@ -81,7 +81,7 @@ export class Engine {
     const mine = this.of(p.id).flatMap(x => [...x.addresses.values()]).filter(a => a.proxy !== c.proxy_name);
     if (limits.addresses !== null && mine.length >= limits.addresses) throw new Error(`Your account allows ${limits.addresses} address${limits.addresses === 1 ? '' : 'es'} at a time.`);
     const out = { user: c.user, proxy_name: c.proxy_name, proxy_type: c.proxy_type, metas: {}, ...(limits.speed !== null && { bandwidth_limit: `${Math.max(1, Math.round(limits.speed / 1024))}KB`, bandwidth_limit_mode: 'server' }) };
-    const a = { proxy: c.proxy_name, kind: c.proxy_type, host: null, port: null, locked: null, started: this.now(), requests: 0 };
+    const a = { proxy: c.proxy_name, kind: c.proxy_type, host: null, port: null, locked: null, servers: +(c.metas?.servers === 'yes'), started: this.now(), requests: 0 };
     if (c.proxy_type === 'http') {
       a.host = this.webName(p, limits, String(c.subdomain ?? '').toLowerCase()); const there = this.hosts.get(a.host);
       if (there && there.proxy !== a.proxy) throw new Error(`${a.host}.${this.zone} is already in use.`);
@@ -97,7 +97,7 @@ export class Engine {
       out.remote_port = a.port;
     }
     const old = s.addresses.get(a.proxy); if (old) this.drop(old);
-    a.id = Number(this.store.run('INSERT INTO addresses (run, proxy, kind, host, port, locked, started) VALUES (?,?,?,?,?,?,?)', s.run, a.proxy, a.kind, a.host, a.port, a.locked, a.started).lastInsertRowid);
+    a.id = Number(this.store.run('INSERT INTO addresses (run, proxy, kind, host, port, locked, servers, started) VALUES (?,?,?,?,?,?,?,?)', s.run, a.proxy, a.kind, a.host, a.port, a.locked, a.servers, a.started).lastInsertRowid);
     this.keep(s, a); return out;
   }
   webName(p, limits, want) {
@@ -127,6 +127,7 @@ export class Engine {
     const name = this.nameOf(host), a = name && this.hosts.get(name);
     if (!a) return { status: 404, title: `${String(host ?? '').split(':')[0]} is not connected`, text: 'Its owner\'s computer is offline right now. Try again later.' };
     const p = this.store.person(a.session.person), no = this.why(p); if (no) return { status: 503, title: `${name}.${this.zone} is not available`, text: 'Try again later.' };
+    if (!a.servers && this.hosting.has(ip) && ip !== a.session.peer.slice(0, a.session.peer.lastIndexOf(':'))) return { status: 403, title: 'This address is not open to servers', text: 'Visitors from hosting companies and some VPNs are turned away. If you use a VPN, turn it off and try again.' };
     const most = this.store.limits(p).requests, minute = Math.floor(this.now() / 60_000), m = this.minutes.get(p.id);
     const n = m?.minute === minute ? ++m.n : (this.minutes.set(p.id, { minute, n: 1 }), 1);
     if (most !== null && n > most) return { status: 429, title: 'Too many requests', text: 'Try again in a minute.', wait: 60 - Math.floor(this.now() / 1000) % 60 };
