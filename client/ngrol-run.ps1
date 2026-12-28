@@ -40,7 +40,7 @@ if ($a.Count -eq 1 -and $a[0] -eq '--ask') {   # opened from the Start menu or M
     "Your token is on $HomeUrl"
     $t = (Read-Host 'Token').Trim() -replace '^ngrol login\s+'
     if (-not $t) { exit 1 }
-    & "$Here\ngrol.ps1" login $t; if ($LASTEXITCODE) { exit 1 }
+    & "$Here\ngrol-run.ps1" login $t; if ($LASTEXITCODE) { exit 1 }
   }
   $a = @((Read-Host 'Port of your program, such as 3000').Trim() -split '\s+' | Where-Object { $_ })
   if (-not $a.Count) { exit 1 }

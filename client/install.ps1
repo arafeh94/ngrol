@@ -6,7 +6,7 @@
   New-Item -ItemType Directory -Force $d | Out-Null
   $sums = @{}
   (Invoke-RestMethod "$b/SHA256SUMS.txt") -split "`n" | ForEach-Object { if ($_ -match '^(\w{64})  (\S+)') { $sums[$Matches[2]] = $Matches[1] } }
-  $files = @(@('frpc-windows-amd64.exe', 'frpc.exe'), @('ca.crt', 'ca.crt'), @('ngrol.ps1', 'ngrol.ps1'), @('ngrol.cmd', 'ngrol.cmd'))
+  $files = @(@('frpc-windows-amd64.exe', 'frpc.exe'), @('ca.crt', 'ca.crt'), @('ngrol-run.ps1', 'ngrol-run.ps1'), @('ngrol.cmd', 'ngrol.cmd'))
   foreach ($f in $files) {
     $t = Join-Path $d ($f[1] + '.new')
     Invoke-WebRequest -UseBasicParsing "$b/$($f[0])" -OutFile $t
@@ -16,7 +16,8 @@
     Move-Item $t $to
   }
   Get-ChildItem $d -Filter '*.old' | Remove-Item -Force -ErrorAction SilentlyContinue
-  Remove-Item "$d\tunnel.cmd", "$d\tunnel.ps1" -ErrorAction SilentlyContinue   # its first name
+  # Older names. No ngrol.ps1: PowerShell would start it instead of ngrol.cmd, and most PCs don't allow scripts.
+  Remove-Item "$d\tunnel.cmd", "$d\tunnel.ps1", "$d\ngrol.ps1" -ErrorAction SilentlyContinue
   $p = [string][Environment]::GetEnvironmentVariable('Path', 'User')
   if (($p -split ';') -notcontains $d) { [Environment]::SetEnvironmentVariable('Path', ($p.TrimEnd(';') + ";$d").TrimStart(';'), 'User') }
   if (($env:Path -split ';') -notcontains $d) { $env:Path += ";$d" }

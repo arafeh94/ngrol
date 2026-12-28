@@ -1,4 +1,4 @@
-// ngrol.exe: starts the ngrol command (ngrol.ps1 beside it). Opened without a command it asks for what it needs,
+// ngrol.exe: starts the ngrol command (ngrol-run.ps1 beside it). Opened without a command it asks for what it needs,
 // and it puts itself on the PATH so that `ngrol 3000` works in every new terminal.
 using System;
 using System.Diagnostics;
@@ -21,10 +21,11 @@ static class Program {
     static int Main(string[] args) {
         var here = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
         var own = GetConsoleProcessList(new uint[4], 4) == 1;      // this window was opened only for us
+        try { File.Delete(Path.Combine(here, "ngrol.ps1")); } catch (Exception) { }   // from 1.0.1: PowerShell would start it instead of this program
         if (args.Length == 0 && own) { try { AddToPath(here); } catch (Exception e) { Console.Error.WriteLine("The ngrol command could not be added to your terminal: " + e.Message); } args = new[] { "--ask" }; Console.Title = "ngrol"; }
         Console.CancelKeyPress += (s, e) => e.Cancel = true;       // Ctrl+C is for the tunnel; we wait until it has ended
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-            "-NoProfile -ExecutionPolicy Bypass -File " + string.Join(" ", new[] { Path.Combine(here, "ngrol.ps1") }.Concat(args).Select(Quote))) { UseShellExecute = false };
+            "-NoProfile -ExecutionPolicy Bypass -File " + string.Join(" ", new[] { Path.Combine(here, "ngrol-run.ps1") }.Concat(args).Select(Quote))) { UseShellExecute = false };
         int code; using (var p = Process.Start(start)) { p.WaitForExit(); code = p.ExitCode; }
         if (own) { Console.WriteLine(); Console.Write("Press Enter to close."); Console.ReadLine(); }
         return code;

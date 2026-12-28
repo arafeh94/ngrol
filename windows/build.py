@@ -10,7 +10,7 @@ sums = urllib.request.urlopen(B + "frp_sha256_checksums.txt").read().decode()
 if f"{hashlib.sha256(zip_.read_bytes()).hexdigest()}  {NAME}" not in sums: zip_.unlink(); sys.exit("The download of frp is damaged.")
 z = zipfile.ZipFile(zip_)
 (OUT / "frpc.exe").write_bytes(z.read(f"frp_{V}_windows_amd64/frpc.exe")); (OUT / "frp-LICENSE.txt").write_bytes(z.read(f"frp_{V}_windows_amd64/LICENSE"))
-(OUT / "ca.crt").write_bytes(urllib.request.urlopen("https://frpc.ngrol.de/dl/ca.crt").read()); shutil.copy(ROOT / "client" / "ngrol.ps1", OUT)
+(OUT / "ca.crt").write_bytes(urllib.request.urlopen("https://frpc.ngrol.de/dl/ca.crt").read()); shutil.copy(ROOT / "client" / "ngrol-run.ps1", OUT)
 csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 subprocess.run([str(csc), "/nologo", "/optimize", "/target:exe", "/platform:anycpu", f"/win32icon:{ROOT / 'store' / 'icon.ico'}", f"/out:{OUT / 'ngrol.exe'}", str(ROOT / "windows" / "ngrol.cs")], check=True)
 print(*sorted(f"{f.name} {f.stat().st_size}" for f in OUT.iterdir()), sep="\n")
