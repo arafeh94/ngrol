@@ -1,13 +1,13 @@
 #!/bin/sh
-# tunnel: a public address for a program on this computer.
+# ngrol: a public address for a program on this computer.
 set -eu
-HOME_URL="${NGROL_URL:-https://frp.ngrol.de}"; DIR="${NGROL_DIR:-$HOME/.ngrol}"
+HOME_URL="${NGROL_URL:-https://frpc.ngrol.de}"; DIR="${NGROL_DIR:-$HOME/.ngrol}"
 die() { echo "$1" >&2; exit 1; }
 usage() { cat <<'T'
-tunnel login <token>          sign in on this computer (once)
-tunnel 3000                   public https address for localhost:3000
-tunnel tcp 22                 public TCP address for port 22
-tunnel logout                 forget the token on this computer
+ngrol login <token>           sign in on this computer (once)
+ngrol 3000                    public https address for localhost:3000
+ngrol tcp 22                  public TCP address for port 22
+ngrol logout                  forget the token on this computer
 
   --password                  ask visitors for a password (web only)
   --name <name>               another name, if your account allows it (web only)
@@ -23,7 +23,7 @@ account() {
 [ $# -gt 0 ] || { usage; exit 0; }
 umask 077; mkdir -p "$DIR"
 case $1 in
-  login) [ $# -eq 2 ] || die "Use: tunnel login <token>"
+  login) [ $# -eq 2 ] || die "Use: ngrol login <token>"
     case $2 in *[!A-Za-z0-9_-]*) die "That doesn't look like a token.";; esac
     printf %s "$2" > "$DIR/token"; printf 'Authorization: Bearer %s' "$2" > "$DIR/header"
     [ -s "$DIR/machine" ] || od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$DIR/machine"
@@ -44,7 +44,7 @@ while [ $# -gt 0 ]; do case $1 in
     [ -n "$NGROL_PASSWORD" ] || die "The password is empty."; case $NGROL_PASSWORD in *[\"\\]*) die "The password can't contain \" or \\.";; esac;;
   *) die "Unknown option: $1";; esac; done
 [ "$KIND" = http ] || [ -z "$WANT$EXPECTS$NGROL_PASSWORD" ] || die "Those options are for web addresses only."
-[ -s "$DIR/token" ] || die "Sign in first: tunnel login <token>"
+[ -s "$DIR/token" ] || die "Sign in first: ngrol login <token>"
 account
 if [ "$KIND" = tcp ]; then ADDRESS=$TCP; else ADDRESS="https://${WANT:-$NAME}.${SERVER#*.}"; fi
 CONF="$DIR/run-$$.toml"; PIPE="$DIR/run-$$.log"; PID=
@@ -69,9 +69,10 @@ if [ "$KIND" = http ]; then printf 'subdomain = "%s"\nhostHeaderRewrite = "%s"\n
 [ -z "$NGROL_PASSWORD" ] || echo 'metadatas.password = "{{ .Envs.NGROL_PASSWORD }}"'; } > "$CONF"
 NGROL_TOKEN=$(cat "$DIR/token"); export NGROL_TOKEN NGROL_PASSWORD
 mkfifo "$PIPE"; "$DIR/frpc" -c "$CONF" > "$PIPE" 2>&1 & PID=$!
-FAILED=0
+FAILED=0; SHOWN=
 while IFS= read -r line; do case $line in
-  *'start proxy success'*) echo "$ADDRESS  ->  localhost:$LOCAL"; echo "Press Ctrl+C to stop.";;
+  *'ngrol: '*) printf '%s\n' "${line##*ngrol: }" | sed 's/\.\{0,1\}\. With loginFailExit.*/./' >&2; FAILED=1; break;;
+  *'start proxy success'*) if [ -n "$SHOWN" ]; then echo 'Connected again.'; else SHOWN=1; echo "$ADDRESS  ->  localhost:$LOCAL"; echo 'Press Ctrl+C to stop.'; fi;;
   *'start error: '*) printf '%s\n' "${line##*start error: }" | sed 's/^new proxy \[[^]]*\] error: //' >&2; FAILED=1; kill "$PID" 2>/dev/null || true;;
   *'server failed: '*) printf '%s\n' "${line##*server failed: }" | sed 's/^register control error: //; s/\.\{0,1\}\. With loginFailExit.*/./' >&2; FAILED=1;;
   *'connect to local service'*) echo "Nothing answers on localhost:$LOCAL." >&2;;

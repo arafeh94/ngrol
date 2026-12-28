@@ -27,7 +27,7 @@ export class Engine {
     Object.assign(this, { store, zone, frpPort, sys, now });
     this.live = new Map();        // run -> { run, person, peer, computer, machine, os, started, seen: {down, up}, addresses: Map(proxy -> address) }
     this.hosts = new Map();       // web name -> address
-    this.minutes = new Map(); this.strangers = new Map(); this.pending = new Map(); this.passKey = randomBytes(32); this.wrong = new Map(); this.guests = new Map();
+    this.minutes = new Map(); this.strangers = new Map(); this.pending = new Map(); this.passKey = randomBytes(32); this.wrong = new Map(); this.guests = new Map(); this.shut = new Map();
     for (const s of store.all('SELECT * FROM sessions WHERE ended IS NULL')) {
       const session = { run: s.run, person: s.person, peer: s.peer, computer: s.computer, machine: s.machine, os: s.os, started: s.started, seen: null, addresses: new Map() }; this.live.set(s.run, session);
       for (const a of store.all('SELECT * FROM addresses WHERE run = ? AND ended IS NULL', s.run)) this.keep(session, { ...a });
@@ -47,14 +47,15 @@ export class Engine {
       const f = { Login: this.login, NewProxy: this.newAddress, CloseProxy: this.closed, NewUserConn: this.visitor, NewWorkConn: this.known, Ping: this.known }[op];
       if (!f) throw new Error('This is not allowed here.');
       const content = await f.call(this, c); return content ? { reject: false, unchange: false, content } : { reject: false, unchange: true };
-    } catch (e) { return { reject: true, reject_reason: e.message }; }
+    } catch (e) { return { reject: true, reject_reason: op === 'Login' ? `ngrol: ${e.message}` : e.message }; }   // the ngrol command stops when it reads "ngrol:"
   }
   // Two logins of one person at the same moment must not both see "nobody is connected".
   login(c) { const token = sha(String(c.metas?.token ?? '')), before = this.pending.get(token) ?? Promise.resolve(), mine = before.catch(() => {}).then(() => this.signIn(c)); this.pending.set(token, mine); mine.catch(() => {}).finally(() => { if (this.pending.get(token) === mine) this.pending.delete(token); }); return mine; }
   async signIn(c) {
-    const p = this.store.byToken(c.metas?.token); if (!p) throw new Error('This token is not valid. Run "tunnel login" with your token.');
+    const p = this.store.byToken(c.metas?.token); if (!p) throw new Error('This token is not valid. Run "ngrol login" with your token.');
+    if (this.shut.has(c.run_id)) throw new Error('This tunnel was closed on the website.');
     const no = this.why(p); if (no) throw new Error(no);
-    if (c.user !== p.name) throw new Error('Your account has changed. Run "tunnel login" again.');
+    if (c.user !== p.name) throw new Error('Your account has changed. Run "ngrol login" again.');
     const open = new Map((await this.sys.open(`sport = :${this.frpPort}`)).map(o => [o.peer, o])), machine = String(c.metas.machine ?? '').slice(0, 64);
     const again = c.run_id && this.live.get(c.run_id); const same = again?.person === p.id ? again : null;
     const others = [];
@@ -123,11 +124,11 @@ export class Engine {
   // ---- Caddy asks, once for each web request
   gate({ host, ip, cookie }) {
     const name = this.nameOf(host), a = name && this.hosts.get(name);
-    if (!a) return { status: 404, text: 'Nothing is connected at this address right now.' };
-    const p = this.store.person(a.session.person), no = this.why(p); if (no) return { status: 503, text: 'This address is not available right now.' };
+    if (!a) return { status: 404, title: `${String(host ?? '').split(':')[0]} is not connected`, text: 'Its owner\'s computer is offline right now. Try again later.' };
+    const p = this.store.person(a.session.person), no = this.why(p); if (no) return { status: 503, title: `${name}.${this.zone} is not available`, text: 'Try again later.' };
     const most = this.store.limits(p).requests, minute = Math.floor(this.now() / 60_000), m = this.minutes.get(p.id);
     const n = m?.minute === minute ? ++m.n : (this.minutes.set(p.id, { minute, n: 1 }), 1);
-    if (most !== null && n > most) return { status: 429, text: 'Too many requests. Try again in a minute.', wait: 60 - Math.floor(this.now() / 1000) % 60 };
+    if (most !== null && n > most) return { status: 429, title: 'Too many requests', text: 'Try again in a minute.', wait: 60 - Math.floor(this.now() / 1000) % 60 };
     if (a.locked && !this.passed(a, cookie)) return { status: 401, locked: true, text: 'This address needs a password.' };
     a.requests++; this.store.use(p.id, { requests: 1 }); this.seen(p.id, a.host, ip); return { status: 200 };
   }
@@ -164,5 +165,6 @@ export class Engine {
     for (const [k, w] of this.wrong) if (w.until < now) this.wrong.delete(k);
   }
   async end(s, cut = true) { this.live.delete(s.run); for (const a of [...s.addresses.values()]) this.drop(a); this.store.run('UPDATE sessions SET ended = ? WHERE run = ?', this.now(), s.run); if (cut) await this.sys.cut(this.frpPort, s.peer); }
+  async close(s) { this.shut.set(s.run, this.now()); for (const [k, t] of this.shut) if (this.now() - t > 864e5) this.shut.delete(k); await this.end(s); }
   async kick(person) { for (const s of this.of(person)) await this.end(s); }
 }

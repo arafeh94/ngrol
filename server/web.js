@@ -1,4 +1,4 @@
-// Two doors: `inside` (frp and Caddy, this machine only) and `outside` (the website and the tunnel command).
+// Two doors: `inside` (frp and Caddy, this machine only) and `outside` (the website and the ngrol command).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
@@ -7,9 +7,13 @@ import { Refused, checkLimits, day } from './store.js';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 async function body(req, most = 20_000) { let n = 0; const parts = []; for await (const c of req) { if ((n += c.length) > most) throw new Refused('That is too long.', 413); parts.push(c); } return Buffer.concat(parts).toString(); }
 const json = (res, status, o, head = {}) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...head }); res.end(JSON.stringify(o)); };
-const page = (res, status, text, extra = '', head = {}) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'", ...head });
-  res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(text)}</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:26rem;margin:20vh auto;padding:0 1.5rem;color:#222}input,button{font:inherit;padding:.5rem .75rem}</style><p>${esc(text)}</p>${extra}</html>`); };
-const LOCK = '<form method="post" action="/__ngrol/open"><input type="password" name="password" aria-label="Password" autofocus required> <button>Open</button></form>';
+const STYLE = `*{box-sizing:border-box}body{font:15px/1.5 Inter,system-ui,"Segoe UI",sans-serif;margin:0;min-height:100vh;display:grid;place-content:center;padding:24px;background:#F6F7F9;color:#15181E}main{width:min(380px,calc(100vw - 48px))}main.wide{width:min(560px,calc(100vw - 48px));text-align:center}
+.card{background:#fff;border:1px solid #E1E5EA;border-radius:10px;padding:32px}h1{font-size:18px;margin:0 0 4px;overflow-wrap:anywhere}.wide h1{font-size:22px}p{margin:0;color:#5A6270}p.bad{color:#B3261E}label{display:block;font-weight:500;margin:20px 0 8px}input,button{font:inherit;width:100%;height:42px;border-radius:7px}input{border:1px solid #8A93A1;padding:0 14px}button{margin-top:16px;border:0;background:#2158D8;color:#fff;font-weight:500;cursor:pointer}:focus-visible{outline:3px solid #9DB9F5;outline-offset:1px}`;
+// The two pages a visitor can meet instead of the address itself.
+const page = (res, status, title, body, head = {}) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'", ...head });
+  res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title><style>${STYLE}</style>${body}</html>`); };
+const note = (res, status, title, text, head) => page(res, status, title, `<main class="wide"><h1>${esc(title)}</h1><p>${esc(text)}</p></main>`, head);
+const lock = (res, host, wrong) => page(res, 401, host, `<main><form class="card" method="post" action="/__ngrol/open"><h1>${esc(host)}</h1><p${wrong ? ' class="bad" role="alert"' : ''}>${wrong ? 'That password is not right.' : 'This address needs a password.'}</p><label for="p">Password</label><input id="p" type="password" name="password" autocomplete="off" autofocus required><button>Open</button></form></main>`);
 
 export function inside(engine) {
   return createServer(async (req, res) => {
@@ -17,9 +21,9 @@ export function inside(engine) {
       const url = new URL(req.url, 'http://x'), h = req.headers, host = h['x-forwarded-host'] ?? h.host, ip = String(h['x-forwarded-for'] ?? '').split(',').pop().trim();
       if (url.pathname === '/frp' && req.method === 'POST') { const { op, content } = JSON.parse(await body(req, 200_000)); return json(res, 200, await engine.ask(op, content)); }
       if (url.pathname === '/certificate') { res.writeHead(engine.mayHaveCertificate(url.searchParams.get('domain')) ? 200 : 404); return res.end(); }
-      if (url.pathname === '/gate') { const g = engine.gate({ host, ip, cookie: h.cookie }); if (g.status === 200) { res.writeHead(200); return res.end(); } return page(res, g.status, g.text, g.locked ? LOCK : '', g.wait ? { 'retry-after': String(g.wait) } : {}); }
+      if (url.pathname === '/gate') { const g = engine.gate({ host, ip, cookie: h.cookie }); if (g.status === 200) { res.writeHead(200); return res.end(); } if (g.locked) return lock(res, host); return note(res, g.status, g.title ?? host, g.text, g.wait ? { 'retry-after': String(g.wait) } : {}); }
       if (url.pathname === '/__ngrol/open' && req.method === 'POST') {
-        const pass = engine.unlock(host, new URLSearchParams(await body(req)).get('password') ?? '', ip); if (!pass) return page(res, 401, 'That password is not right.', LOCK);
+        const pass = engine.unlock(host, new URLSearchParams(await body(req)).get('password') ?? '', ip); if (!pass) return lock(res, host, true);
         res.writeHead(303, { location: '/', 'set-cookie': `__Host-ngrol=${pass}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=43200`, 'cache-control': 'no-store' }); return res.end();
       }
       res.writeHead(404); res.end();
@@ -30,6 +34,7 @@ export function inside(engine) {
 export function outside({ store, engine, home, files, frp = { host: home, port: 7000 }, now = Date.now }) {
   const tries = new Map(), TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ps1': 'text/plain; charset=utf-8', '.sh': 'text/plain; charset=utf-8', '.crt': 'text/plain', '.txt': 'text/plain' };
   const slow = (key, most) => { const t = tries.get(key), at = now(); if (tries.size > 20_000) tries.clear(); if (!t || t.until < at) return void tries.set(key, { n: 1, until: at + 15 * 60_000 }); if (++t.n > most) throw new Refused('Too many tries. Wait 15 minutes.', 429); };
+  const unset = p => p.email === `owner@${engine.zone}`;   // the first account is made before its email is known
   const link = code => `https://${home}/invite#${code}`;
   const address = a => ({ id: a.id, kind: a.kind, url: a.kind === 'http' ? `https://${a.host}.${engine.zone}` : `${engine.zone}:${a.port}`, started: a.started, requests: a.requests, password: !!a.locked });
   const online = p => engine.of(p.id).map(s => ({ computer: s.computer, os: s.os, ip: s.peer.slice(0, s.peer.lastIndexOf(':')), started: s.started, addresses: [...s.addresses.values()].map(address) }));
@@ -38,16 +43,16 @@ export function outside({ store, engine, home, files, frp = { host: home, port: 
   const history = (id, most = 50) => store.all('SELECT run, computer, os, peer, started, ended, bytes FROM sessions WHERE person = ? ORDER BY started DESC LIMIT ?', id, most)
     .map(({ run, peer, ...s }) => ({ ...s, ip: peer.slice(0, peer.lastIndexOf(':')), addresses: store.all('SELECT * FROM addresses WHERE run = ?', run).map(address) }));
   const cookie = (v, age) => ({ 'set-cookie': `__Host-session=${v}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${age}` });
-  const closeOne = async (id, person) => { for (const s of engine.live.values()) if ((person === undefined || s.person === person) && [...s.addresses.values()].some(a => a.id === id)) return void await engine.end(s); throw new Refused('That address is already closed.', 404); };
+  const closeOne = async (id, person) => { for (const s of engine.live.values()) if ((person === undefined || s.person === person) && [...s.addresses.values()].some(a => a.id === id)) return void await engine.close(s); throw new Refused('That address is already closed.', 404); };
   const other = (id, me) => { const p = store.person(Number(id)); if (!p) throw new Refused('That person is not here.', 404); if (me && p.id === me.id) throw new Refused('You can\'t do that to your own account.'); return p; };
 
   const routes = {
     'POST /cli/login': async ({ req, ip }) => { slow(`cli ${ip}`, 30); const p = store.byToken(/^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1]); if (!p) throw new Refused('This token is not valid.', 401); const no = engine.why(p); if (no) throw new Refused(no, 403); return { name: p.name, server: frp.host, port: frp.port, url: `https://${p.name}.${engine.zone}`, tcp: p.port && `${engine.zone}:${p.port}` }; },
-    'GET /api/invite': async ({ url, ip }) => { slow(`invite ${ip}`, 30); const p = store.invited(url.searchParams.get('code')); return { name: p.name, email: p.email }; },
-    'POST /api/invite': async ({ data, ip }) => { slow(`invite ${ip}`, 30); const p = store.invited(data.code); await store.setPassword(p.id, data.password); return [{ ok: true }, cookie(store.signIn(p.id), 2592000)]; },
+    'GET /api/invite': async ({ url, ip }) => { slow(`invite ${ip}`, 30); const p = store.invited(url.searchParams.get('code')); return { name: p.name, email: unset(p) ? '' : p.email, zone: engine.zone }; },
+    'POST /api/invite': async ({ data, ip }) => { slow(`invite ${ip}`, 30); const p = store.invited(data.code); const email = unset(p) ? store.goodEmail(data.email, p.id) : p.email; await store.setPassword(p.id, data.password); store.run('UPDATE people SET email = ? WHERE id = ?', email, p.id); return [{ ok: true }, cookie(store.signIn(p.id), 2592000)]; },
     'POST /api/signin': async ({ data, ip }) => { slow(`in ${ip}`, 20); slow(`in ${String(data.email).toLowerCase()}`, 20); const p = await store.check(data.email, data.password); if (!p) throw new Refused('The email or the password is not right.', 401); tries.delete(`in ${p.email}`); return [{ ok: true }, cookie(store.signIn(p.id), 2592000)]; },
     'POST /api/signout': async ({ session }) => { store.signOut(session); return [{ ok: true }, cookie('', 0)]; },
-    'GET /api/me': async ({ me }) => ({ ...brief(me), url: `https://${me.name}.${engine.zone}`, tcp: me.port && `${engine.zone}:${me.port}`, days: days(me.id), history: history(me.id, 20) }),
+    'GET /api/me': async ({ me }) => ({ ...brief(me), home, url: `https://${me.name}.${engine.zone}`, tcp: me.port && `${engine.zone}:${me.port}`, days: days(me.id), history: history(me.id, 20) }),
     'GET /api/me/token': async ({ me }) => ({ token: store.unbox(me.token_box) }),
     'POST /api/me/token': async ({ me }) => { const token = store.newToken(me.id); await engine.kick(me.id); return { token }; },
     'POST /api/me/close': async ({ me, data }) => { await closeOne(Number(data.id), me.id); return { ok: true }; },
@@ -79,7 +84,7 @@ export function outside({ store, engine, home, files, frp = { host: home, port: 
     let p = null; try { p = normalize(join(files, decodeURIComponent(path))); } catch {}
     if (!p || p.includes('\0') || !(p + sep).startsWith(normalize(files) + sep)) return json(res, 404, { error: 'Not found.' });
     if (!extname(p) && !path.startsWith('/dl/')) p = join(files, 'index.html');
-    const s = await stat(p).catch(() => null); if (!s?.isFile()) return page(res, 404, 'There is nothing here yet.');
+    const s = await stat(p).catch(() => null); if (!s?.isFile()) return note(res, 404, 'Not found', 'There is no page at this address.');
     res.writeHead(200, { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream', 'content-length': s.size, 'cache-control': path.startsWith('/dl/') ? 'public, max-age=300' : 'no-cache', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
       ...(extname(p) === '.html' && { 'content-security-policy': "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" }) });
     if (req.method === 'HEAD') return res.end(); res.end(await readFile(p));

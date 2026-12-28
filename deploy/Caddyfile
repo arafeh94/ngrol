@@ -34,16 +34,16 @@ store.ngrol.de, apps.ngrol.de {
 	}
 }
 
-# The website of the tunnel server, and what the tunnel command asks
-frp.ngrol.de {
+# The website of the tunnel server, and what the ngrol command asks
+frpc.ngrol.de {
 	import safe
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:9101
 }
 
-ngrol.de, www.ngrol.de {
+ngrol.de, www.ngrol.de, frp.ngrol.de {
 	import safe
-	redir https://frp.ngrol.de{uri}
+	redir https://frpc.ngrol.de{uri}
 }
 
 # Everyone's own address. A certificate is made only for names that belong to somebody.

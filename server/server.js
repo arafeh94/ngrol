@@ -3,7 +3,7 @@ import { Store } from './store.js';
 import { Engine } from './engine.js';
 import { inside, outside } from './web.js';
 
-const env = process.env, zone = env.ZONE ?? 'ngrol.de', home = `frp.${zone}`, frpPort = Number(env.FRP_PORT ?? 7000);
+const env = process.env, zone = env.ZONE ?? 'ngrol.de', home = `frpc.${zone}`, frpPort = Number(env.FRP_PORT ?? 7000);
 const store = new Store(env.DATA ?? '/var/lib/ngrol/ngrol.db', readFileSync(env.KEY ?? '/etc/ngrol/key').subarray(0, 32));
 
 if (process.argv[2] === 'owner') {              // server.js owner <name> <email>: the first account, or a new link for it

@@ -11,7 +11,7 @@ export const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 // null means no limit
 export const LIMITS = { traffic: 500_000_000, requests: 100, addresses: 1, computers: 1, connections: 10, speed: 100_000 };
 const FREE = Object.fromEntries(Object.keys(LIMITS).map(k => [k, null]));
-export const RESERVED = new Set(['frp', 'store', 'www', 'adguard', 'apps', 'api', 'admin', 'mail', 'ns', 'cloud', 'vault', 'nextcloud', 'vaultwarden', 'dns', 'root', 'support', 'help', 'login', 'status']);
+export const RESERVED = new Set(['frpc', 'frp', 'ngrol', 'tunnel', 'store', 'www', 'adguard', 'apps', 'api', 'admin', 'mail', 'ns', 'cloud', 'vault', 'nextcloud', 'vaultwarden', 'dns', 'root', 'support', 'help', 'login', 'status']);
 export const PORTS = [20000, 20100];
 
 export class Refused extends Error { constructor(text, status = 400) { super(text); this.status = status; } }
@@ -67,14 +67,19 @@ export class Store {
     name = String(name ?? '').trim().toLowerCase(); email = String(email ?? '').trim().toLowerCase();
     if (!/^[a-z][a-z0-9]{1,19}$/.test(name)) throw new Refused('A name has 2 to 20 letters and digits, and starts with a letter.');
     if (RESERVED.has(name)) throw new Refused('That name is kept for the server. Choose another one.');
-    if (!/^[^\s@<>"]{1,64}@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email) || email.length > 200) throw new Refused('That email address is not valid.');
     if (this.byName(name)) throw new Refused('That name is taken.', 409);
-    if (this.one('SELECT 1 FROM people WHERE email = ?', email)) throw new Refused('Someone with that email is already here.', 409);
+    email = this.goodEmail(email);
     const used = new Set(this.all('SELECT port FROM people').map(r => r.port)); let port = null;
     for (let i = PORTS[0]; i <= PORTS[1]; i++) if (!used.has(i)) { port = i; break; }
     const token = `ngr_${secret()}`;
     const r = this.run('INSERT INTO people (name, email, admin, token_hash, token_box, limits, port, created) VALUES (?,?,?,?,?,?,?,?)', name, email, +admin, sha(token), this.box(token), JSON.stringify(checkLimits(limits)), port, Date.now());
     return this.person(r.lastInsertRowid);
+  }
+  goodEmail(email, own = 0) {
+    email = String(email ?? '').trim().toLowerCase();
+    if (!/^[^\s@<>"]{1,64}@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email) || email.length > 200) throw new Refused('That email address is not valid.');
+    if (this.one('SELECT 1 FROM people WHERE email = ? AND id <> ?', email, own)) throw new Refused('Someone with that email is already here.', 409);
+    return email;
   }
   newToken(id) { const t = `ngr_${secret()}`; this.run('UPDATE people SET token_hash = ?, token_box = ? WHERE id = ?', sha(t), this.box(t), id); return t; }
   invite(id) { const c = secret(); this.run('DELETE FROM invites WHERE person = ? OR expires < ?', id, Date.now()); this.run('INSERT INTO invites VALUES (?,?,?)', sha(c), id, Date.now() + 7 * 864e5); return c; }

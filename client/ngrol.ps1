@@ -1,23 +1,24 @@
-# tunnel: a public address for a program on this computer.
+# ngrol: a public address for a program on this computer.
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-$HomeUrl = 'https://frp.ngrol.de'
+$HomeUrl = 'https://frpc.ngrol.de'
 $Dir = if ($env:NGROL_DIR) { $env:NGROL_DIR } else { Join-Path $env:LOCALAPPDATA 'ngrol' }
 
 function Stop-With($t) { [Console]::Error.WriteLine($t); exit 1 }
 function Show-Usage {
-  'tunnel login <token>          sign in on this computer (once)'
-  'tunnel 3000                   public https address for localhost:3000'
-  'tunnel tcp 22                 public TCP address for port 22'
-  'tunnel logout                 forget the token on this computer'
+  'ngrol login <token>           sign in on this computer (once)'
+  'ngrol 3000                    public https address for localhost:3000'
+  'ngrol tcp 22                  public TCP address for port 22'
+  'ngrol logout                  forget the token on this computer'
   ''
   '  --password                  ask visitors for a password (web only)'
   '  --name <name>               another name, if your account allows it (web only)'
   '  --host <host>               the host name your program expects, such as localhost:3000 (web only)'
 }
+function Stop-Tunnel { Get-CimInstance Win32_Process -Filter "ParentProcessId = $PID AND Name = 'frpc.exe'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force } }
 # The token is kept encrypted for this Windows user.
 function Read-Token {
-  if (-not (Test-Path "$Dir\token")) { Stop-With 'Sign in first: tunnel login <token>' }
+  if (-not (Test-Path "$Dir\token")) { Stop-With 'Sign in first: ngrol login <token>' }
   $s = (Get-Content -Raw "$Dir\token").Trim() | ConvertTo-SecureString
   (New-Object Net.NetworkCredential('', $s)).Password
 }
@@ -36,7 +37,7 @@ if (-not $a.Count) { Show-Usage; exit 0 }
 New-Item -ItemType Directory -Force $Dir | Out-Null
 switch ($a[0]) {
   'login' {
-    if ($a.Count -ne 2 -or $a[1] -notmatch '^[\w-]+$') { Stop-With 'Use: tunnel login <token>' }
+    if ($a.Count -ne 2 -or $a[1] -notmatch '^[\w-]+$') { Stop-With 'Use: ngrol login <token>' }
     $me = Get-Account $a[1]
     ConvertTo-SecureString $a[1] -AsPlainText -Force | ConvertFrom-SecureString | Set-Content "$Dir\token"
     if (-not (Test-Path "$Dir\machine")) { [guid]::NewGuid().ToString('N') | Set-Content "$Dir\machine" }
@@ -86,16 +87,19 @@ $lines = @(
 )
 if ($kind -eq 'http') { $lines += "subdomain = `"$web`""; $lines += "hostHeaderRewrite = `"$expects`"" } else { $lines += 'remotePort = 0' }
 if ($env:NGROL_PASSWORD) { $lines += 'metadatas.password = "{{ .Envs.NGROL_PASSWORD }}"' }
+# settings files left behind by a window that was closed the hard way
+Get-ChildItem $Dir -Filter 'run-*.toml' | Where-Object { $_.BaseName -match '^run-(\d+)$' -and -not (Get-Process -Id $Matches[1] -ErrorAction SilentlyContinue) } | Remove-Item -ErrorAction SilentlyContinue
 $file = Join-Path $Dir "run-$PID.toml"
 [IO.File]::WriteAllText($file, ($lines -join "`n"))
-$failed = $false
+$failed = $false; $shown = $false
 try {
   & "$Dir\frpc.exe" -c $file | ForEach-Object {
     $line = "$_"
-    if ($line -like '*start proxy success*') { "$address  ->  localhost:$local"; 'Press Ctrl+C to stop.' }
+    if ($failed) { return }
+    if ($line -match 'ngrol: (.+)$') { [Console]::Error.WriteLine(($Matches[1] -replace '\.?\. With loginFailExit.*', '.')); $failed = $true; Stop-Tunnel }
+    elseif ($line -like '*start proxy success*') { if ($shown) { 'Connected again.' } else { $shown = $true; "$address  ->  localhost:$local"; 'Press Ctrl+C to stop.' } }
     elseif ($line -match 'start error: (.+)$') {
-      [Console]::Error.WriteLine(($Matches[1] -replace '^new proxy \[[^\]]*\] error: ')); $failed = $true
-      Get-CimInstance Win32_Process -Filter "ParentProcessId = $PID AND Name = 'frpc.exe'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+      [Console]::Error.WriteLine(($Matches[1] -replace '^new proxy \[[^\]]*\] error: ')); $failed = $true; Stop-Tunnel
     }
     elseif ($line -match 'server failed: (.+)$') { [Console]::Error.WriteLine(($Matches[1] -replace '^register control error: ' -replace '\.?\. With loginFailExit.*', '.')); $failed = $true }
     elseif ($line -like '*connect to local service*') { [Console]::Error.WriteLine("Nothing answers on localhost:$local.") }
