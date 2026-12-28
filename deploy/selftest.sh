@@ -16,7 +16,7 @@ stop; $C -o /dev/null -w "after stopping: %{http_code}\n" $U/
 echo "--- tcp"; start ngrol tcp 38917; PORT=$(grep -oE ':2[0-9]{4} ' run.log | tr -d ': '); $C http://10.0.0.205:$PORT/
 for i in $(seq 13); do ( exec 3<>/dev/tcp/10.0.0.205/$PORT; sleep 4 ) 2>/dev/null & done; sleep 2; echo "13 connections, open now: $(ss -tnH state established "sport = :$PORT" | wc -l)"; sleep 4; stop
 echo "--- names that are not theirs"; ngrol 38917 --name store; ngrol 38917 --name other
-echo "--- password"; echo "open sesame" > pw; "$HOME/.local/bin/ngrol" 38917 --allow-servers --password < pw > run.log 2>&1 & A=$!; sleep $((62 - 10#$(date +%S) + 1)); cat run.log
+echo "--- password"; echo "open sesame" > pw; "$HOME/.local/bin/ngrol" 38917 --password < pw > run.log 2>&1 & A=$!; sleep $((62 - 10#$(date +%S) + 1)); cat run.log
 $C -o /dev/null -w "without: %{http_code}\n" $U/; $C -o /dev/null -w "wrong: %{http_code}\n" --data-urlencode "password=nope" $U/__ngrol/open; $C -c jar -o /dev/null -w "right: %{http_code}\n" --data-urlencode "password=open sesame" $U/__ngrol/open; $C -b jar $U/
 echo "--- blocked while connected"; sudo -u ngrol /opt/node/bin/node --disable-warning=ExperimentalWarning -e "const{DatabaseSync}=require('node:sqlite');const d=new DatabaseSync('/var/lib/ngrol/ngrol.db');console.log('counted:',JSON.stringify(d.prepare(\"SELECT down+up AS bytes, requests FROM usage WHERE person=(SELECT id FROM people WHERE name='selftest')\").get()));d.exec(\"UPDATE people SET state='blocked' WHERE name='selftest'\")"
 sleep 14; $C -b jar -o /dev/null -w "address: %{http_code}\n" $U/; tail -2 run.log

@@ -14,7 +14,6 @@ function Show-Usage {
   'ngrol logout                  forget the token on this computer'
   ''
   '  --password                  ask visitors for a password (web only)'
-  '  --allow-servers             also let in servers, such as webhooks; most bots are servers (web only)'
   '  --name <name>               another name, if your account allows it (web only)'
   '  --host <host>               the host name your program expects, such as localhost:3000 (web only)'
 }
@@ -63,12 +62,11 @@ switch ($a[0]) {
 $kind = 'http'
 if ($a[0] -in 'tcp', 'http') { $kind = [string]$a[0]; $a = @($a | Select-Object -Skip 1) }
 if (-not $a.Count -or $a[0] -notmatch '^\d{1,5}$' -or [int]$a[0] -lt 1 -or [int]$a[0] -gt 65535) { Show-Usage; exit 1 }
-$local = [int]$a[0]; $name = ''; $expects = ''; $servers = $false; $env:NGROL_PASSWORD = ''
+$local = [int]$a[0]; $name = ''; $expects = ''; $env:NGROL_PASSWORD = ''
 for ($i = 1; $i -lt $a.Count; $i++) {
   switch ($a[$i]) {
     '--name' { $i++; $name = [string]$a[$i]; if ($name -cnotmatch '^[a-z0-9-]+$') { Stop-With 'A name uses small letters, digits and dashes.' } }
     '--host' { $i++; $expects = [string]$a[$i]; if ($expects -notmatch '^[A-Za-z0-9.:-]+$') { Stop-With 'That host is not valid.' } }
-    '--allow-servers' { $servers = $true }
     '--password' {
       $env:NGROL_PASSWORD = (New-Object Net.NetworkCredential('', (Read-Host 'Password for visitors' -AsSecureString))).Password
       if (-not $env:NGROL_PASSWORD) { Stop-With 'The password is empty.' }
@@ -77,7 +75,7 @@ for ($i = 1; $i -lt $a.Count; $i++) {
     default { Stop-With "Unknown option: $_" }
   }
 }
-if ($kind -eq 'tcp' -and ($name -or $expects -or $servers -or $env:NGROL_PASSWORD)) { Stop-With 'Those options are for web addresses only.' }
+if ($kind -eq 'tcp' -and ($name -or $expects -or $env:NGROL_PASSWORD)) { Stop-With 'Those options are for web addresses only.' }
 
 $env:NGROL_TOKEN = Read-Token
 $me = Get-Account $env:NGROL_TOKEN
@@ -101,7 +99,6 @@ $lines = @(
   "localPort = $local"
 )
 if ($kind -eq 'http') { $lines += "subdomain = `"$web`""; $lines += "hostHeaderRewrite = `"$expects`"" } else { $lines += 'remotePort = 0' }
-if ($servers) { $lines += 'metadatas.servers = "yes"' }
 if ($env:NGROL_PASSWORD) { $lines += 'metadatas.password = "{{ .Envs.NGROL_PASSWORD }}"' }
 # settings files left behind by a window that was closed the hard way
 Get-ChildItem $Dir -Filter 'run-*.toml' | Where-Object { $_.BaseName -match '^run-(\d+)$' -and -not (Get-Process -Id $Matches[1] -ErrorAction SilentlyContinue) } | Remove-Item -ErrorAction SilentlyContinue

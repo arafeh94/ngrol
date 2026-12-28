@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { Store } from '../store.js';
 import { Engine } from '../engine.js';
-import { Hosting, read } from '../hosting.js';
 import { inside, outside } from '../web.js';
 
 function world() {
@@ -79,9 +78,4 @@ test('addresses are under frp.ngrol.de, and nothing directly under ngrol.de', as
   const w = world(); w.engine.zone = 'frp.ngrol.de'; const p = w.store.add(sara), r = await w.login(p); await w.open(r, p);
   assert.equal(w.engine.gate({ host: 'sara.frp.ngrol.de', ip: '1.1.1.1' }).status, 200); assert.equal(w.engine.mayHaveCertificate('sara.frp.ngrol.de'), true);
   for (const h of ['sara.ngrol.de', 'frp.ngrol.de', 'store.frp.ngrol.de', 'a.sara.frp.ngrol.de', 'sara.frp.ngrol.de.evil.com']) { assert.equal(w.engine.gate({ host: h, ip: '1.1.1.1' }).status, 404, h); assert.equal(w.engine.mayHaveCertificate(h), false, h); }
-});
-test('hosting networks are turned away, unless the address allows them', async () => {
-  const w = world(), p = w.store.add(sara), r = await w.login(p), from = ip => w.engine.gate({ host: 'sara.ngrol.de', ip }).status; const h = Object.create(Hosting.prototype); h.ranges = read('5.5.0.0/16\n5.6.0.0/16\n9.9.9.0/24\nnonsense'); w.engine.hosting = h;
-  await w.open(r, p); assert.deepEqual(['5.4.255.255', '5.5.0.0', '5.6.255.255', '5.7.0.0', '9.9.9.8', '9.9.9.9', '::1'].map(from), [200, 403, 403, 200, 403, 200, 200]);
-  await w.open(r, p, { metas: { servers: 'yes' } }); assert.equal(from('5.5.0.0'), 200); assert.throws(() => h.take('5.5.0.0/16'), /usable/);
 });

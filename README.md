@@ -9,7 +9,6 @@ ngrol login <token>       sign in on this computer (once)
 ngrol 3000                public https address for localhost:3000
 ngrol tcp 22              public TCP address for port 22
 ngrol 3000 --password     ask visitors for a password
-ngrol 3000 --allow-servers   also let in servers, such as webhooks
 ```
 
 | Folder | What |
