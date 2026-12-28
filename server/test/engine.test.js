@@ -50,11 +50,11 @@ test('a password on an address', async () => {
   for (let i = 0; i < 10; i++) w.engine.unlock('sara.ngrol.de', 'no', '2.2.2.2'); assert.equal(w.engine.unlock('sara.ngrol.de', 'open sesame', '2.2.2.2'), null);
 });
 test('the owner has no limits and may choose free names only', async () => {
-  const w = world(), p = w.store.add({ name: 'arafeh', email: 'a@example.com', admin: true }); w.store.add(sara); const r = await w.login(p), a = await w.open(r, p, { subdomain: 'demo' }); assert.equal(a.content.subdomain, 'demo'); assert.equal(a.content.bandwidth_limit, undefined);
-  for (const s of ['sara', 'store', 'sara-x', 'a.b']) assert.equal((await w.open(r, p, { proxy_name: `arafeh.${s}`, subdomain: s })).reject, true, s); assert.equal(w.engine.mayHaveCertificate('demo.ngrol.de'), true); assert.equal(w.engine.mayHaveCertificate('random.ngrol.de'), false); assert.equal(w.engine.mayHaveCertificate('a.sara.ngrol.de'), false);
+  const w = world(), p = w.store.add({ name: 'owner', email: 'a@example.com', admin: true }); w.store.add(sara); const r = await w.login(p), a = await w.open(r, p, { subdomain: 'demo' }); assert.equal(a.content.subdomain, 'demo'); assert.equal(a.content.bandwidth_limit, undefined);
+  for (const s of ['sara', 'store', 'sara-x', 'a.b']) assert.equal((await w.open(r, p, { proxy_name: `owner.${s}`, subdomain: s })).reject, true, s); assert.equal(w.engine.mayHaveCertificate('demo.ngrol.de'), true); assert.equal(w.engine.mayHaveCertificate('random.ngrol.de'), false); assert.equal(w.engine.mayHaveCertificate('a.sara.ngrol.de'), false);
 });
 test('the website: invite, sign in, owner only, no other site', async t => {
-  const w = world(), owner = w.store.add({ name: 'arafeh', email: 'a@example.com', admin: true }), s = outside({ store: w.store, engine: w.engine, home: 'frpc.ngrol.de', files: import.meta.dirname }).listen(0, '127.0.0.1'), i = inside(w.engine).listen(0, '127.0.0.1'); t.after(() => { s.close(); i.close(); }); await new Promise(ok => setTimeout(ok, 50));
+  const w = world(), owner = w.store.add({ name: 'owner', email: 'a@example.com', admin: true }), s = outside({ store: w.store, engine: w.engine, home: 'frpc.ngrol.de', files: import.meta.dirname }).listen(0, '127.0.0.1'), i = inside(w.engine).listen(0, '127.0.0.1'); t.after(() => { s.close(); i.close(); }); await new Promise(ok => setTimeout(ok, 50));
   const call = async (method, path, data, cookie, origin = 'https://frpc.ngrol.de') => { const r = await fetch(`http://127.0.0.1:${s.address().port}${path}`, { method, headers: { origin, ...(cookie && { cookie }) }, body: data && JSON.stringify(data) }); return { status: r.status, cookie: r.headers.get('set-cookie')?.split(';')[0], ...(await r.json().catch(() => ({}))) }; };
   const code = w.store.invite(owner.id); assert.equal((await call('POST', '/api/invite', { code, password: 'short' })).status, 400); const me = await call('POST', '/api/invite', { code, password: 'a long password' }); assert.equal(me.status, 200); assert.equal((await call('POST', '/api/invite', { code, password: 'a long password' })).status, 404);
   const made = await call('POST', '/api/admin/invite', sara, me.cookie); assert.equal(made.status, 200); assert.equal(made.person.state, 'invited'); assert.equal((await call('POST', '/api/admin/invite', { name: 'omar', email: 'o@example.com' }, me.cookie, 'https://sara.ngrol.de')).status, 403);
@@ -70,8 +70,8 @@ test('an address closed on the website stays closed, with the reason', async () 
   const again = await w.login(p, { run_id: r.content.run_id }); assert.equal(again.reject, true); assert.match(again.reject_reason, /^ngrol: .*closed on the website/); assert.equal((await w.login(p)).reject, false);
 });
 test('two tunnels on one computer, for people whose limits allow it', async () => {
-  const w = world(), p = w.store.add({ name: 'arafeh', email: 'a@example.com', admin: true }), one = await w.login(p), two = await w.login(p); assert.equal(two.reject, false);
-  assert.equal((await w.open(one, p)).reject, false); assert.equal((await w.open(two, p, { proxy_name: 'arafeh.instructwin', subdomain: 'instructwin' })).content.subdomain, 'instructwin'); assert.match((await w.open(two, p)).reject_reason, /another window/);
+  const w = world(), p = w.store.add({ name: 'owner', email: 'a@example.com', admin: true }), one = await w.login(p), two = await w.login(p); assert.equal(two.reject, false);
+  assert.equal((await w.open(one, p)).reject, false); assert.equal((await w.open(two, p, { proxy_name: 'owner.instructwin', subdomain: 'instructwin' })).content.subdomain, 'instructwin'); assert.match((await w.open(two, p)).reject_reason, /another window/);
   assert.throws(() => w.store.add({ name: 'instructwin', email: 'i@example.com' }), /kept/);
   const s = w.store.add({ ...sara, limits: { addresses: 3 } }); assert.equal((await w.login(s)).reject, false); assert.equal((await w.login(s)).reject, false); assert.match((await w.login(s, { metas: { token: w.store.unbox(s.token_box), machine: 'm2' } })).reject_reason, /1 computer/);
 });

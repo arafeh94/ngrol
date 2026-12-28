@@ -10,7 +10,7 @@ import { outside } from '../server/web.js';
 const [, , cert, key, port = '9443'] = process.argv, store = new Store(':memory:', randomBytes(32)), socks = [];
 const sys = { open: async () => socks.map(s => ({ ...s })), cut: async (p, peer) => { const i = socks.findIndex(s => s.peer === peer); if (i >= 0) socks.splice(i, 1); } };
 const engine = new Engine(store, { zone: 'ngrol.de', sys }), home = `localhost:${port}`;
-const owner = store.add({ name: 'arafeh', email: 'owner@ngrol.de', admin: true }), [sara, lina, omar, yousef] = ['sara', 'lina', 'omar', 'yousef'].map(name => store.add({ name, email: `${name}@example.com` }));
+const owner = store.add({ name: 'owner', email: 'owner@ngrol.de', admin: true }), [sara, lina, omar, yousef] = ['sara', 'lina', 'omar', 'yousef'].map(name => store.add({ name, email: `${name}@example.com` }));
 for (const p of [sara, lina, yousef]) await store.setPassword(p.id, 'a long password');
 [0, 0, 4, 9, 6, 0, 0, 12, 18, 7, 11, 3, 0, 0, 16, 22, 9, 14, 5, 0, 2, 13, 19, 25, 8, 6, 0, 10, 17, 15].forEach((mb, i) => mb && store.run('INSERT INTO usage (person, day, down, up, requests) VALUES (?,?,?,?,?)', sara.id, day(Date.now() - (29 - i) * 864e5), mb * 9e5, mb * 1e5, mb * 40));
 store.use(lina.id, { down: 498e6 }); store.run('UPDATE people SET limits = ?, state = ? WHERE id = ?', '{"traffic":2000000000}', 'blocked', yousef.id);
