@@ -33,6 +33,11 @@ sudo chown -R root:root /opt/ngrol.new; sudo chmod -R u=rwX,go=rX /opt/ngrol.new
 sudo test -e /etc/frp/frps.toml.first || sudo cp -p /etc/frp/frps.toml /etc/frp/frps.toml.first
 sudo install -o root -g root -m 644 deploy/silent.html /etc/frp/silent.html; sudo install -o root -g frp -m 640 deploy/frps.toml /etc/frp/frps.toml; sudo install -m 644 deploy/ngrol.service /etc/systemd/system/ngrol.service
 sudo sed -i 's/^After=.*/After=network-online.target ngrol.service/' /etc/systemd/system/frps.service
+L=5.10.3; if ! /usr/local/bin/lego --version 2>/dev/null | grep -q " $L "; then   # makes the certificate for *.frp.ngrol.de, see wildcard.sh
+  T=$(mktemp -d); ( cd $T; B=https://github.com/go-acme/lego/releases/download/v$L; curl -fsSLO $B/lego_v${L}_linux_arm64.tar.gz; curl -fsSL $B/lego_${L}_checksums.txt | grep " lego_v${L}_linux_arm64.tar.gz\$" | sha256sum -c -; tar xzf lego_v${L}_linux_arm64.tar.gz lego ); sudo install -o root -g root -m 755 $T/lego /usr/local/bin/lego; rm -rf $T
+fi
+sudo install -o root -g root -m 755 deploy/wildcard.sh /usr/local/bin/ngrol-hide-names; sudo install -m 644 deploy/ngrol-cert.service deploy/ngrol-cert.timer /etc/systemd/system/
+sudo test -e /etc/caddy/frp-tls.conf || sudo install -m 644 deploy/frp-tls.conf /etc/caddy/frp-tls.conf
 sudo -u frp /usr/local/bin/frps verify -c /etc/frp/frps.toml; caddy validate --config deploy/Caddyfile --adapter caddyfile 2>&1 | tail -1
 sudo install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile
 sudo systemctl daemon-reload; sudo systemctl enable -q ngrol frps; sudo systemctl restart ngrol; sleep 2; sudo systemctl restart frps; sudo systemctl reload caddy; sleep 3

@@ -1,0 +1,7 @@
+[Unit]
+Description=Renew the certificate for *.frp.ngrol.de
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ngrol-hide-names renew

@@ -1,0 +1,10 @@
+[Unit]
+Description=Look every day whether the certificate for *.frp.ngrol.de needs renewing
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=6h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

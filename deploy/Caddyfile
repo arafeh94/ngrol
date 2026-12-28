@@ -46,11 +46,9 @@ ngrol.de, www.ngrol.de, frp.ngrol.de {
 	redir https://frpc.ngrol.de{uri}
 }
 
-# Everyone's own address: <name>.frp.ngrol.de. Names directly under ngrol.de are for the owner's services. A certificate is made only for names that belong to somebody.
+# Everyone's own address: <name>.frp.ngrol.de. Names directly under ngrol.de are for the owner's services. frp-tls.conf: a certificate per name (only names that belong to somebody), or one for all after ngrol-hide-names.
 *.frp.ngrol.de {
-	tls {
-		on_demand
-	}
+	import /etc/caddy/frp-tls.conf
 	handle /__ngrol/open {
 		reverse_proxy 127.0.0.1:9100
 	}
