@@ -84,7 +84,7 @@ export class Engine {
     const a = { proxy: c.proxy_name, kind: c.proxy_type, host: null, port: null, locked: null, started: this.now(), requests: 0 };
     if (c.proxy_type === 'http') {
       a.host = this.webName(p, limits, String(c.subdomain ?? '').toLowerCase()); const there = this.hosts.get(a.host);
-      if (there && there.proxy !== a.proxy) throw new Error(`${a.host}.${this.zone} is already in use.`);
+      if (there && there.proxy !== a.proxy) throw new Error(`The name ${a.host} is already in use.`);
       const pass = c.metas?.password; if (pass) a.locked = sha(`${a.host}\n${pass}`);
       Object.assign(out, { subdomain: a.host, custom_domains: this.zones.slice(1).map(z => `${a.host}.${z}`), host_header_rewrite: /^[\w.:-]{1,120}$/.test(c.host_header_rewrite ?? '') ? c.host_header_rewrite : '' });
     } else {
@@ -104,7 +104,7 @@ export class Engine {
     if (!want || want === p.name) return p.name;
     if (!/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/.test(want)) throw new Error('A name may use letters, digits and dashes.');
     if (p.admin) { const owner = this.store.byName(want.split('-')[0]); if (RESERVED.has(want) || (owner && owner.id !== p.id)) throw new Error('That name is taken.'); return want; }
-    if (limits.addresses === 1) throw new Error(`Your address is always ${p.name}.${this.zone}. Leave out the name.`);
+    if (limits.addresses === 1) throw new Error(`Your name is always ${p.name}. Leave out --name.`);
     return want.startsWith(`${p.name}-`) ? want : `${p.name}-${want}`;
   }
   drop(a) { a.session.addresses.delete(a.proxy); if (a.host && this.hosts.get(a.host) === a) this.hosts.delete(a.host); this.store.run('UPDATE addresses SET ended = ?, requests = ? WHERE id = ?', this.now(), a.requests, a.id); }
