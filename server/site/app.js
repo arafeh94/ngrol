@@ -1,5 +1,6 @@
 // The ngrol website. Everything on screen is built as text and elements, never as HTML strings.
 const app = document.getElementById('app'), say = document.getElementById('say');
+const brand = location.hostname.endsWith('ngroq.de') ? 'ngroq' : 'ngrol'; document.title = brand;   // the site has the name of its domain; the command is ngrol on both
 const SVG = 'http://www.w3.org/2000/svg';
 
 function el(tag, props = {}, ...kids) {
@@ -34,7 +35,7 @@ const atATime = n => n === null ? 'No limit' : `${plain(n)} at a time`;
 const usedOf = p => p.limits.traffic === null ? `${size(p.month.bytes)}, no limit` : `${size(p.month.bytes)} of ${size(p.limits.traffic)}`;
 
 // ---- parts
-const logo = link => el(link ? 'a.logo' : 'span.logo', link ? { href: '/' } : {}, el('img', { src: '/icon.svg', alt: '' }), 'ngrol');
+const logo = link => el(link ? 'a.logo' : 'span.logo', link ? { href: '/' } : {}, el('img', { src: '/icon.svg', alt: '' }), brand);
 const card = (title, extra, ...kids) => el('section.card', {}, title && el('div.title', {}, el('h2', {}, title), extra), ...kids);
 const pairs = list => el('dl', {}, list.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd.num', {}, v))));
 function meter(p) { if (p.limits.traffic === null) return null; const part = p.limits.traffic ? Math.min(1, p.month.bytes / p.limits.traffic) : 1, bar = el('i'); bar.style.width = `${Math.max(part * 100, p.month.bytes ? 2 : 0)}%`; return el(part > .95 ? 'div.meter.over' : 'div.meter', {}, bar); }
@@ -102,17 +103,17 @@ document.addEventListener('click', e => { const a = e.target.closest('a[href^="/
 const gate = (...kids) => app.replaceChildren(el('div.gate', {}, logo(), ...kids));
 
 function signIn() {
-  document.title = 'Sign in - ngrol'; const email = field('Email', { type: 'email', autocomplete: 'username' }), pass = field('Password', { type: 'password', autocomplete: 'current-password' });
+  document.title = `Sign in - ${brand}`; const email = field('Email', { type: 'email', autocomplete: 'username' }), pass = field('Password', { type: 'password', autocomplete: 'current-password' });
   gate(el('section.card', {}, el('h1', {}, 'Sign in'), form([email.box, pass.box], 'Sign in', async () => { await ask('signin', { email: email.input.value, password: pass.input.value }); await draw(); })), el('p.muted', {}, 'No account? Ask the owner of this server for an invite.')); email.input.focus();
 }
 async function invite() {
-  document.title = 'Invite - ngrol'; const code = location.hash.slice(1); let p; try { p = await ask(`invite?code=${encodeURIComponent(code)}`); } catch (e) { return gate(el('section.card', {}, el('h1', {}, 'This link doesn\'t work'), el('p.muted', {}, e.message))); }
+  document.title = `Invite - ${brand}`; const code = location.hash.slice(1); let p; try { p = await ask(`invite?code=${encodeURIComponent(code)}`); } catch (e) { return gate(el('section.card', {}, el('h1', {}, 'This link doesn\'t work'), el('p.muted', {}, e.message))); }
   const email = field('Email', { type: 'email', autocomplete: 'username', value: p.email, readonly: !!p.email }), pass = field('Password', { type: 'password', autocomplete: 'new-password', minlength: 10 }, 'At least 10 characters');
   gate(el('section.card', {}, el('h1', {}, `Welcome, ${p.name}`), el('p.muted', {}, 'Your address will be ', el('span.mono', {}, `${p.name}.${p.zone}`)), form([email.box, pass.box], 'Start', async () => { await ask('invite', { code, email: email.input.value, password: pass.input.value }); go('/'); }), el('p.muted.small.foot', {}, 'This link works once, for 7 days.'))); (p.email ? pass : email).input.focus();
 }
 function frame(tab, ...kids) {
   const tabs = me.admin && el('nav', { 'aria-label': 'Pages' }, [['/', 'My tunnel'], ['/users', 'Users'], ['/limits', 'Limits']].map(([href, t]) => el('a', { href, 'aria-current': t === tab ? 'page' : null }, t)));
-  app.replaceChildren(el('header.top', {}, el('div', {}, logo(true), tabs, el('span.who', {}, me.name), el('div.out', {}, button('Sign out', '', async () => { await ask('signout', {}); me = null; go('/'); })))), el('main', {}, ...kids)); document.title = `${tab} - ngrol`;
+  app.replaceChildren(el('header.top', {}, el('div', {}, logo(true), tabs, el('span.who', {}, me.name), el('div.out', {}, button('Sign out', '', async () => { await ask('signout', {}); me = null; go('/'); })))), el('main', {}, ...kids)); document.title = `${tab} - ${brand}`;
 }
 const bones = (...heights) => heights.map(h => { const b = el('div.card.bone'); b.style.height = `${h}px`; return b; });
 

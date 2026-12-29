@@ -38,7 +38,7 @@ L=5.10.3; if ! /usr/local/bin/lego --version 2>/dev/null | grep -q " $L "; then 
 fi
 sudo install -o root -g root -m 755 deploy/wildcard.sh /usr/local/bin/ngrol-hide-names; sudo install -m 644 deploy/ngrol-cert.service deploy/ngrol-cert.timer /etc/systemd/system/
 for f in frp-tls frp-tls-ngroq; do sudo test -e /etc/caddy/$f.conf || sudo install -m 644 deploy/frp-tls.conf /etc/caddy/$f.conf; done
-sudo -u frp /usr/local/bin/frps verify -c /etc/frp/frps.toml; caddy validate --config deploy/Caddyfile --adapter caddyfile 2>&1 | tail -1
+sudo -u frp /usr/local/bin/frps verify -c /etc/frp/frps.toml; sudo -H -u caddy caddy validate --config - --adapter caddyfile < deploy/Caddyfile 2>&1 | tail -1   # as caddy: only it may read the certificates' keys
 sudo install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile
 sudo systemctl daemon-reload; sudo systemctl enable -q ngrol frps; sudo systemctl restart ngrol; sleep 2; sudo systemctl restart frps; sudo systemctl reload caddy; sleep 3
 systemctl is-active ngrol frps caddy; sudo ss -tlnp | grep -E 'frps|node' | awk '{print $4, $6}'; sudo journalctl -u ngrol -u frps --since "-20 sec" -o cat --no-pager | tail -12
