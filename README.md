@@ -1,4 +1,4 @@
-# ngrol
+# ngroq
 
 A small, self-hosted service like ngrok, built on [frp](https://github.com/fatedier/frp). `ngroq 3000` gives a program on your computer its own https address, such as `https://sara.frp.ngroq.de`, for as long as the command runs. Every address also works on the second domain, as `https://sara.frp.ngrol.de`.
 
