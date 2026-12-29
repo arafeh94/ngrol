@@ -31,12 +31,14 @@ export function inside(engine) {
   });
 }
 
-export function outside({ store, engine, home, files, frp = { host: home, port: 7000 }, now = Date.now }) {
+export function outside({ store, engine, homes, files, frp = { host: homes[0], port: 7000 }, now = Date.now }) {
   const tries = new Map(), TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ps1': 'text/plain; charset=utf-8', '.sh': 'text/plain; charset=utf-8', '.crt': 'text/plain', '.txt': 'text/plain' };
   const slow = (key, most) => { const t = tries.get(key), at = now(); if (tries.size > 20_000) tries.clear(); if (!t || t.until < at) return void tries.set(key, { n: 1, until: at + 15 * 60_000 }); if (++t.n > most) throw new Refused('Too many tries. Wait 15 minutes.', 429); };
   const unset = p => p.email === 'owner@ngrol.de';   // the first account is made before its email is known
+  const tables = homes.map((home, i) => {   // the same website on every domain, each showing its own addresses
+  const zone = engine.zones[i];
   const link = code => `https://${home}/invite#${code}`;
-  const address = a => ({ id: a.id, kind: a.kind, url: a.kind === 'http' ? `https://${a.host}.${engine.zone}` : `${engine.zone}:${a.port}`, started: a.started, requests: a.requests, password: !!a.locked });
+  const address = a => ({ id: a.id, kind: a.kind, url: a.kind === 'http' ? `https://${a.host}.${zone}` : `${zone}:${a.port}`, started: a.started, requests: a.requests, password: !!a.locked });
   const online = p => engine.of(p.id).map(s => ({ computer: s.computer, os: s.os, ip: s.peer.slice(0, s.peer.lastIndexOf(':')), started: s.started, addresses: [...s.addresses.values()].map(address) }));
   const brief = p => ({ id: p.id, name: p.name, email: p.email, admin: !!p.admin, state: p.password ? p.state : p.state === 'active' ? 'invited' : p.state, limits: store.limits(p), own: JSON.parse(p.limits), month: store.month(p.id), online: online(p), created: p.created });
   const days = id => store.all('SELECT day, down, up, requests FROM usage WHERE person = ? AND day >= ? ORDER BY day', id, day(now() - 29 * 864e5));
@@ -46,13 +48,13 @@ export function outside({ store, engine, home, files, frp = { host: home, port: 
   const closeOne = async (id, person) => { for (const s of engine.live.values()) if ((person === undefined || s.person === person) && [...s.addresses.values()].some(a => a.id === id)) return void await engine.close(s); throw new Refused('That address is already closed.', 404); };
   const other = (id, me) => { const p = store.person(Number(id)); if (!p) throw new Refused('That person is not here.', 404); if (me && p.id === me.id) throw new Refused('You can\'t do that to your own account.'); return p; };
 
-  const routes = {
-    'POST /cli/login': async ({ req, ip }) => { slow(`cli ${ip}`, 30); const p = store.byToken(/^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1]); if (!p) throw new Refused('This token is not valid.', 401); const no = engine.why(p); if (no) throw new Refused(no, 403); return { name: p.name, server: frp.host, port: frp.port, url: `https://${p.name}.${engine.zone}`, tcp: p.port && `${engine.zone}:${p.port}` }; },
-    'GET /api/invite': async ({ url, ip }) => { slow(`invite ${ip}`, 30); const p = store.invited(url.searchParams.get('code')); return { name: p.name, email: unset(p) ? '' : p.email, zone: engine.zone }; },
+  return {
+    'POST /cli/login': async ({ req, ip }) => { slow(`cli ${ip}`, 30); const p = store.byToken(/^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1]); if (!p) throw new Refused('This token is not valid.', 401); const no = engine.why(p); if (no) throw new Refused(no, 403); return { name: p.name, server: frp.host, port: frp.port, url: `https://${p.name}.${zone}`, tcp: p.port && `${zone}:${p.port}` }; },
+    'GET /api/invite': async ({ url, ip }) => { slow(`invite ${ip}`, 30); const p = store.invited(url.searchParams.get('code')); return { name: p.name, email: unset(p) ? '' : p.email, zone }; },
     'POST /api/invite': async ({ data, ip }) => { slow(`invite ${ip}`, 30); const p = store.invited(data.code); const email = unset(p) ? store.goodEmail(data.email, p.id) : p.email; await store.setPassword(p.id, data.password); store.run('UPDATE people SET email = ? WHERE id = ?', email, p.id); return [{ ok: true }, cookie(store.signIn(p.id), 2592000)]; },
     'POST /api/signin': async ({ data, ip }) => { slow(`in ${ip}`, 20); slow(`in ${String(data.email).toLowerCase()}`, 20); const p = await store.check(data.email, data.password); if (!p) throw new Refused('The email or the password is not right.', 401); tries.delete(`in ${p.email}`); return [{ ok: true }, cookie(store.signIn(p.id), 2592000)]; },
     'POST /api/signout': async ({ session }) => { store.signOut(session); return [{ ok: true }, cookie('', 0)]; },
-    'GET /api/me': async ({ me }) => ({ ...brief(me), home, url: `https://${me.name}.${engine.zone}`, tcp: me.port && `${engine.zone}:${me.port}`, days: days(me.id), history: history(me.id, 20) }),
+    'GET /api/me': async ({ me }) => ({ ...brief(me), home, url: `https://${me.name}.${zone}`, tcp: me.port && `${zone}:${me.port}`, days: days(me.id), history: history(me.id, 20) }),
     'GET /api/me/token': async ({ me }) => ({ token: store.unbox(me.token_box) }),
     'POST /api/me/token': async ({ me }) => { const token = store.newToken(me.id); await engine.kick(me.id); return { token }; },
     'POST /api/me/close': async ({ me, data }) => { await closeOne(Number(data.id), me.id); return { ok: true }; },
@@ -66,14 +68,15 @@ export function outside({ store, engine, home, files, frp = { host: home, port: 
     'POST /api/admin/remove': async ({ me, data }) => { const p = other(data.id, me); await engine.kick(p.id); store.run('DELETE FROM people WHERE id = ?', p.id); return { ok: true }; },
     'POST /api/admin/close': async ({ data }) => { await closeOne(Number(data.id)); return { ok: true }; },
   };
+  });
 
   return createServer(async (req, res) => {
     try {
-      const url = new URL(req.url, 'http://x'), f = routes[`${req.method} ${url.pathname}`], ip = String(req.headers['x-forwarded-for'] ?? '').split(',').pop().trim() || req.socket.remoteAddress;
+      const url = new URL(req.url, 'http://x'), at = Math.max(0, homes.indexOf(req.headers.host)), f = tables[at][`${req.method} ${url.pathname}`], ip = String(req.headers['x-forwarded-for'] ?? '').split(',').pop().trim() || req.socket.remoteAddress;
       if (!f) { if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/cli/') || !['GET', 'HEAD'].includes(req.method)) return json(res, 404, { error: 'Not found.' }); return await file(req, res, url.pathname); }
       const web = url.pathname.startsWith('/api/'), session = /(?:^|;\s*)__Host-session=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1], me = web ? store.signedIn(session) : null; let data = {};
       // people's own addresses are neighbours of this site, so only this exact site may send changes
-      if (web && req.method === 'POST' && req.headers.origin !== `https://${home}`) throw new Refused('This request came from another site.', 403);
+      if (web && req.method === 'POST' && req.headers.origin !== `https://${homes[at]}`) throw new Refused('This request came from another site.', 403);
       if (!/^\/(cli\/|api\/(invite|signin|signout)$)/.test(url.pathname) && !me) throw new Refused('Sign in first.', 401);
       if (url.pathname.startsWith('/api/admin/') && !me.admin) throw new Refused('Only the owner can do this.', 403);
       if (req.method === 'POST') { const text = await body(req); if (text) { try { data = JSON.parse(text); } catch { throw new Refused('That is not valid.'); } } if (!data || typeof data !== 'object') throw new Refused('That is not valid.'); }

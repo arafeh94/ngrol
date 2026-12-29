@@ -1,6 +1,6 @@
 # ngrol
 
-A small, self-hosted service like ngrok, built on [frp](https://github.com/fatedier/frp). `ngrol 3000` gives a program on your computer its own https address, such as `https://sara.frp.ngrol.de`, for as long as the command runs.
+A small, self-hosted service like ngrok, built on [frp](https://github.com/fatedier/frp). `ngrol 3000` gives a program on your computer its own https address, such as `https://sara.frp.ngrol.de`, for as long as the command runs. Every address also works on the second domain, as `https://sara.frp.ngroq.de`.
 
 People are invited by the owner of the server. Everyone has their own account, token, address and limits: traffic, speed, web requests, addresses, computers and TCP connections.
 

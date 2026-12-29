@@ -37,7 +37,7 @@ L=5.10.3; if ! /usr/local/bin/lego --version 2>/dev/null | grep -q " $L "; then 
   T=$(mktemp -d); ( cd $T; B=https://github.com/go-acme/lego/releases/download/v$L; curl -fsSLO $B/lego_v${L}_linux_arm64.tar.gz; curl -fsSL $B/lego_${L}_checksums.txt | grep " lego_v${L}_linux_arm64.tar.gz\$" | sha256sum -c -; tar xzf lego_v${L}_linux_arm64.tar.gz lego ); sudo install -o root -g root -m 755 $T/lego /usr/local/bin/lego; rm -rf $T
 fi
 sudo install -o root -g root -m 755 deploy/wildcard.sh /usr/local/bin/ngrol-hide-names; sudo install -m 644 deploy/ngrol-cert.service deploy/ngrol-cert.timer /etc/systemd/system/
-sudo test -e /etc/caddy/frp-tls.conf || sudo install -m 644 deploy/frp-tls.conf /etc/caddy/frp-tls.conf
+for f in frp-tls frp-tls-ngroq; do sudo test -e /etc/caddy/$f.conf || sudo install -m 644 deploy/frp-tls.conf /etc/caddy/$f.conf; done
 sudo -u frp /usr/local/bin/frps verify -c /etc/frp/frps.toml; caddy validate --config deploy/Caddyfile --adapter caddyfile 2>&1 | tail -1
 sudo install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile
 sudo systemctl daemon-reload; sudo systemctl enable -q ngrol frps; sudo systemctl restart ngrol; sleep 2; sudo systemctl restart frps; sudo systemctl reload caddy; sleep 3

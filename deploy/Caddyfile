@@ -18,7 +18,7 @@
 }
 
 # My Apps: the store, its accounts and sync, and the Crew game files
-store.ngrol.de, apps.ngrol.de {
+store.ngrol.de, apps.ngrol.de, store.ngroq.de, apps.ngroq.de {
 	import safe
 	handle /v1* {
 		reverse_proxy 127.0.0.1:8084 {
@@ -35,7 +35,7 @@ store.ngrol.de, apps.ngrol.de {
 }
 
 # The website of the tunnel server, and what the ngrol command asks
-frpc.ngrol.de {
+frpc.ngrol.de, frpc.ngroq.de {
 	import safe
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:9101
@@ -46,9 +46,13 @@ ngrol.de, www.ngrol.de, frp.ngrol.de {
 	redir https://frpc.ngrol.de{uri}
 }
 
-# Everyone's own address: <name>.frp.ngrol.de. Names directly under ngrol.de are for the owner's services. frp-tls.conf: a certificate per name (only names that belong to somebody), or one for all after ngrol-hide-names.
-*.frp.ngrol.de {
-	import /etc/caddy/frp-tls.conf
+ngroq.de, www.ngroq.de, frp.ngroq.de {
+	import safe
+	redir https://frpc.ngroq.de{uri}
+}
+
+# Everyone's own address: <name>.frp.ngrol.de, and the same name on ngroq.de. Names directly under ngrol.de are for the owner's services. frp-tls.conf: a certificate per name (only names that belong to somebody), or one for all after ngrol-hide-names.
+(tunnel) {
 	handle /__ngrol/open {
 		reverse_proxy 127.0.0.1:9100
 	}
@@ -60,4 +64,14 @@ ngrol.de, www.ngrol.de, frp.ngrol.de {
 			flush_interval -1
 		}
 	}
+}
+
+*.frp.ngrol.de {
+	import /etc/caddy/frp-tls.conf
+	import tunnel
+}
+
+*.frp.ngroq.de {
+	import /etc/caddy/frp-tls-ngroq.conf
+	import tunnel
 }

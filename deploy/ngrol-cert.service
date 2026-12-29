@@ -1,5 +1,5 @@
 [Unit]
-Description=Renew the certificate for *.frp.ngrol.de
+Description=Renew the certificates for *.frp.ngrol.de and *.frp.ngroq.de
 After=network-online.target
 
 [Service]

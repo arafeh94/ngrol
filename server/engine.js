@@ -23,8 +23,8 @@ export const system = {
 };
 
 export class Engine {
-  constructor(store, { zone, frpPort = 7000, sys = system, now = Date.now } = {}) {
-    Object.assign(this, { store, zone, frpPort, sys, now });
+  constructor(store, { zones, frpPort = 7000, sys = system, now = Date.now } = {}) {
+    Object.assign(this, { store, zones, zone: zones[0], frpPort, sys, now });   // everyone has their name in every zone
     this.live = new Map();        // run -> { run, person, peer, computer, machine, os, started, seen: {down, up}, addresses: Map(proxy -> address) }
     this.hosts = new Map();       // web name -> address
     this.minutes = new Map(); this.strangers = new Map(); this.pending = new Map(); this.passKey = randomBytes(32); this.wrong = new Map(); this.guests = new Map(); this.shut = new Map();
@@ -86,7 +86,7 @@ export class Engine {
       a.host = this.webName(p, limits, String(c.subdomain ?? '').toLowerCase()); const there = this.hosts.get(a.host);
       if (there && there.proxy !== a.proxy) throw new Error(`${a.host}.${this.zone} is already in use.`);
       const pass = c.metas?.password; if (pass) a.locked = sha(`${a.host}\n${pass}`);
-      Object.assign(out, { subdomain: a.host, host_header_rewrite: /^[\w.:-]{1,120}$/.test(c.host_header_rewrite ?? '') ? c.host_header_rewrite : '' });
+      Object.assign(out, { subdomain: a.host, custom_domains: this.zones.slice(1).map(z => `${a.host}.${z}`), host_header_rewrite: /^[\w.:-]{1,120}$/.test(c.host_header_rewrite ?? '') ? c.host_header_rewrite : '' });
     } else {
       const taken = new Set(mine.map(x => x.port)); a.port = p.port;
       if (!a.port || taken.has(a.port)) {
@@ -126,19 +126,19 @@ export class Engine {
   gate({ host, ip, cookie }) {
     const name = this.nameOf(host), a = name && this.hosts.get(name);
     if (!a) return { status: 404, title: `${String(host ?? '').split(':')[0]} is not connected`, text: 'Its owner\'s computer is offline right now. Try again later.' };
-    const p = this.store.person(a.session.person), no = this.why(p); if (no) return { status: 503, title: `${name}.${this.zone} is not available`, text: 'Try again later.' };
+    const p = this.store.person(a.session.person), no = this.why(p); if (no) return { status: 503, title: `${String(host).split(':')[0]} is not available`, text: 'Try again later.' };
     const most = this.store.limits(p).requests, minute = Math.floor(this.now() / 60_000), m = this.minutes.get(p.id);
     const n = m?.minute === minute ? ++m.n : (this.minutes.set(p.id, { minute, n: 1 }), 1);
     if (most !== null && n > most) return { status: 429, title: 'Too many requests', text: 'Try again in a minute.', wait: 60 - Math.floor(this.now() / 1000) % 60 };
     if (a.locked && !this.passed(a, cookie)) return { status: 401, locked: true, text: 'This address needs a password.' };
     a.requests++; this.store.use(p.id, { requests: 1 }); this.seen(p.id, a.host, ip); return { status: 200 };
   }
-  nameOf(host) { host = String(host ?? '').toLowerCase().split(':')[0]; const end = `.${this.zone}`; return host.endsWith(end) && !host.slice(0, -end.length).includes('.') ? host.slice(0, -end.length) : null; }
+  nameOf(host) { host = String(host ?? '').toLowerCase().split(':')[0]; const dot = host.indexOf('.'); return dot > 0 && this.zones.includes(host.slice(dot + 1)) ? host.slice(0, dot) : null; }
   mayHaveCertificate(host) { const n = this.nameOf(host); return !!n && !RESERVED.has(n) && (this.hosts.has(n) || this.store.byName(n)?.state === 'active'); }
   pass(a, until) { return `${until}.${createHmac('sha256', this.passKey).update(`${a.host}|${a.locked}|${until}`).digest('base64url')}`; }
   passed(a, cookie) { const v = /(?:^|;\s*)__Host-ngrol=([\w.-]+)/.exec(cookie ?? '')?.[1], until = Number(v?.split('.')[0]); if (!(until > this.now())) return false; const x = Buffer.from(v), y = Buffer.from(this.pass(a, until)); return x.length === y.length && timingSafeEqual(x, y); }
   unlock(host, password, ip) {
-    const a = this.hosts.get(this.nameOf(host)), key = `${ip}|${host}`, w = this.wrong.get(key); if (!a?.locked) return null;
+    const name = this.nameOf(host), a = this.hosts.get(name), key = `${ip}|${name}`, w = this.wrong.get(key); if (!a?.locked) return null;
     if (w && w.until > this.now() && w.n >= 10) return null;
     if (sha(`${a.host}\n${password}`) === a.locked) { this.wrong.delete(key); return this.pass(a, this.now() + 12 * 3600_000); }
     this.wrong.set(key, { n: w && w.until > this.now() ? w.n + 1 : 1, until: this.now() + 10 * 60_000 }); return null;

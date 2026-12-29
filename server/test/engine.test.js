@@ -5,10 +5,10 @@ import { Store } from '../store.js';
 import { Engine } from '../engine.js';
 import { inside, outside } from '../web.js';
 
-function world() {
+function world(zones = ['ngrol.de']) {
   const store = new Store(':memory:', randomBytes(32)), socks = [], cuts = []; let t = Date.UTC(2026, 11, 28, 12), n = 1000;
   const sys = { open: async ports => socks.filter(s => ports.includes(`:${s.port}`)).map(s => ({ ...s })), cut: async (port, peer) => { cuts.push(peer); const i = socks.findIndex(s => s.peer === peer); if (i >= 0) socks.splice(i, 1); } };
-  const engine = new Engine(store, { zone: 'ngrol.de', sys, now: () => t });
+  const engine = new Engine(store, { zones, sys, now: () => t });
   const login = (p, more = {}) => { const peer = `9.9.9.9:${++n}`; socks.push({ port: 7000, peer, down: 0, up: 0, quiet: 10 }); return engine.ask('Login', { user: p.name, client_address: peer, hostname: 'pc', metas: { token: store.unbox(store.person(p.id).token_box), machine: 'm1' }, ...more }).then(r => ({ ...r, peer })); };
   const open = (r, p, more = {}) => engine.ask('NewProxy', { user: { run_id: r.content.run_id }, proxy_name: `${p.name}.web`, proxy_type: 'http', ...more });
   return { store, engine, socks, cuts, login, open, later: ms => { t += ms; }, sock: peer => socks.find(s => s.peer === peer) };
@@ -23,7 +23,7 @@ test('only a valid token gets in, and never with a chosen session id', async () 
 });
 test('one address, one computer, and the name is always their own', async () => {
   const w = world(), p = w.store.add(sara), r = await w.login(p), a = await w.open(r, p, { custom_domains: ['store.ngrol.de'], locations: ['/x'], group: 'g', bandwidth_limit: '99MB' });
-  assert.equal(a.content.subdomain, 'sara'); assert.equal(a.content.custom_domains, undefined); assert.equal(a.content.locations, undefined); assert.equal(a.content.group, undefined); assert.equal(a.content.bandwidth_limit, '98KB'); assert.equal(a.content.bandwidth_limit_mode, 'server');
+  assert.equal(a.content.subdomain, 'sara'); assert.deepEqual(a.content.custom_domains, []); assert.equal(a.content.locations, undefined); assert.equal(a.content.group, undefined); assert.equal(a.content.bandwidth_limit, '98KB'); assert.equal(a.content.bandwidth_limit_mode, 'server');
   assert.match((await w.open(r, p, { proxy_name: 'sara.two' })).reject_reason, /1 address/); assert.equal((await w.open(r, p, { subdomain: 'store' })).reject, true); assert.equal((await w.open(r, p, { proxy_name: 'omar.web' })).reject, true); assert.equal((await w.open(r, p, { proxy_type: 'xtcp' })).reject, true);
   assert.match((await w.login(p)).reject_reason, /already running/); assert.match((await w.login(p, { metas: { token: w.store.unbox(p.token_box), machine: 'm2' } })).reject_reason, /1 computer/);
 });
@@ -54,7 +54,7 @@ test('the owner has no limits and may choose free names only', async () => {
   for (const s of ['sara', 'store', 'sara-x', 'a.b']) assert.equal((await w.open(r, p, { proxy_name: `owner.${s}`, subdomain: s })).reject, true, s); assert.equal(w.engine.mayHaveCertificate('demo.ngrol.de'), true); assert.equal(w.engine.mayHaveCertificate('random.ngrol.de'), false); assert.equal(w.engine.mayHaveCertificate('a.sara.ngrol.de'), false);
 });
 test('the website: invite, sign in, owner only, no other site', async t => {
-  const w = world(), owner = w.store.add({ name: 'owner', email: 'a@example.com', admin: true }), s = outside({ store: w.store, engine: w.engine, home: 'frpc.ngrol.de', files: import.meta.dirname }).listen(0, '127.0.0.1'), i = inside(w.engine).listen(0, '127.0.0.1'); t.after(() => { s.close(); i.close(); }); await new Promise(ok => setTimeout(ok, 50));
+  const w = world(), owner = w.store.add({ name: 'owner', email: 'a@example.com', admin: true }), s = outside({ store: w.store, engine: w.engine, homes: ['frpc.ngrol.de'], files: import.meta.dirname }).listen(0, '127.0.0.1'), i = inside(w.engine).listen(0, '127.0.0.1'); t.after(() => { s.close(); i.close(); }); await new Promise(ok => setTimeout(ok, 50));
   const call = async (method, path, data, cookie, origin = 'https://frpc.ngrol.de') => { const r = await fetch(`http://127.0.0.1:${s.address().port}${path}`, { method, headers: { origin, ...(cookie && { cookie }) }, body: data && JSON.stringify(data) }); return { status: r.status, cookie: r.headers.get('set-cookie')?.split(';')[0], ...(await r.json().catch(() => ({}))) }; };
   const code = w.store.invite(owner.id); assert.equal((await call('POST', '/api/invite', { code, password: 'short' })).status, 400); const me = await call('POST', '/api/invite', { code, password: 'a long password' }); assert.equal(me.status, 200); assert.equal((await call('POST', '/api/invite', { code, password: 'a long password' })).status, 404);
   const made = await call('POST', '/api/admin/invite', sara, me.cookie); assert.equal(made.status, 200); assert.equal(made.person.state, 'invited'); assert.equal((await call('POST', '/api/admin/invite', { name: 'omar', email: 'o@example.com' }, me.cookie, 'https://sara.ngrol.de')).status, 403);
@@ -75,7 +75,19 @@ test('two tunnels on one computer, for people whose limits allow it', async () =
   const s = w.store.add({ ...sara, limits: { addresses: 3 } }); assert.equal((await w.login(s)).reject, false); assert.equal((await w.login(s)).reject, false); assert.match((await w.login(s, { metas: { token: w.store.unbox(s.token_box), machine: 'm2' } })).reject_reason, /1 computer/);
 });
 test('addresses are under frp.ngrol.de, and nothing directly under ngrol.de', async () => {
-  const w = world(); w.engine.zone = 'frp.ngrol.de'; const p = w.store.add(sara), r = await w.login(p); await w.open(r, p);
+  const w = world(['frp.ngrol.de']), p = w.store.add(sara), r = await w.login(p); await w.open(r, p);
   assert.equal(w.engine.gate({ host: 'sara.frp.ngrol.de', ip: '1.1.1.1' }).status, 200); assert.equal(w.engine.mayHaveCertificate('sara.frp.ngrol.de'), true);
   for (const h of ['sara.ngrol.de', 'frp.ngrol.de', 'store.frp.ngrol.de', 'a.sara.frp.ngrol.de', 'sara.frp.ngrol.de.evil.com']) { assert.equal(w.engine.gate({ host: h, ip: '1.1.1.1' }).status, 404, h); assert.equal(w.engine.mayHaveCertificate(h), false, h); }
+});
+test('a second domain: the same address, password and website on both', async t => {
+  const w = world(['frp.ngrol.de', 'frp.ngroq.de']), p = w.store.add(sara), r = await w.login(p), a = await w.open(r, p, { custom_domains: ['store.ngroq.de'], metas: { password: 'open sesame' } });
+  assert.equal(a.content.subdomain, 'sara'); assert.deepEqual(a.content.custom_domains, ['sara.frp.ngroq.de']);
+  for (const z of ['ngrol.de', 'ngroq.de']) { const host = `sara.frp.${z}`, cookie = `__Host-ngrol=${w.engine.unlock(host, 'open sesame', '1.1.1.1')}`; assert.equal(w.engine.gate({ host }).status, 401); assert.equal(w.engine.gate({ host, cookie }).status, 200); assert.equal(w.engine.mayHaveCertificate(host), true); }
+  for (const h of ['sara.ngroq.de', 'frp.ngroq.de', 'store.frp.ngroq.de', 'a.sara.frp.ngroq.de']) { assert.equal(w.engine.gate({ host: h }).status, 404, h); assert.equal(w.engine.mayHaveCertificate(h), false, h); }
+  for (let i = 0; i < 10; i++) w.engine.unlock(`sara.frp.${i % 2 ? 'ngrol' : 'ngroq'}.de`, 'no', '2.2.2.2'); assert.equal(w.engine.unlock('sara.frp.ngroq.de', 'open sesame', '2.2.2.2'), null);
+  const s = outside({ store: w.store, engine: w.engine, homes: ['frpc.ngrol.de', 'frpc.ngroq.de'], files: import.meta.dirname }).listen(0, '127.0.0.1'); t.after(() => s.close()); await new Promise(ok => s.once('listening', ok));
+  const { request } = await import('node:http'), cookie = `__Host-session=${w.store.signIn(p.id)}`;
+  const call = (method, path, host, origin) => new Promise((ok, no) => { const q = request({ port: s.address().port, host: '127.0.0.1', method, path, headers: { host, cookie, ...(origin && { origin }) } }, async res => { let b = ''; for await (const c of res) b += c; ok({ status: res.statusCode, ...JSON.parse(b) }); }); q.on('error', no); q.end(); });
+  for (const z of ['ngrol.de', 'ngroq.de']) { const me = await call('GET', '/api/me', `frpc.${z}`); assert.equal(me.home, `frpc.${z}`); assert.equal(me.url, `https://sara.frp.${z}`); assert.equal(me.online[0].addresses[0].url, `https://sara.frp.${z}`); }
+  assert.equal((await call('POST', '/api/me/token', 'frpc.ngroq.de', 'https://frpc.ngrol.de')).status, 403); assert.equal((await call('POST', '/api/me/token', 'frpc.ngroq.de', 'https://sara.frp.ngroq.de')).status, 403); assert.equal((await call('POST', '/api/me/token', 'frpc.ngroq.de', 'https://frpc.ngroq.de')).status, 200);
 });

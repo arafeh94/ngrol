@@ -1,5 +1,5 @@
 [Unit]
-Description=Look every day whether the certificate for *.frp.ngrol.de needs renewing
+Description=Look every day whether the certificates for *.frp.ngrol.de and *.frp.ngroq.de need renewing
 
 [Timer]
 OnCalendar=daily

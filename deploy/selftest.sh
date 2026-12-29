@@ -9,6 +9,7 @@ ngrol login "$(HOME=$REAL $P token selftest)"; U=https://selftest.frp.ngrol.de; 
 mkdir www; echo "hello from the tunnel" > www/index.html; head -c 700000 /dev/urandom > www/big.bin; python3 -m http.server 38917 --bind 127.0.0.1 --directory www >/dev/null 2>&1 & W=$!
 stop() { kill $A 2>/dev/null; wait $A 2>/dev/null; sleep 1; }; start() { "$@" > run.log 2>&1 & A=$!; sleep 5; cat run.log; }
 echo "--- web"; start ngrol 38917; $C -w "  [%{http_code}, certificate %{ssl_verify_result}]\n" $U/; $C -o big -w "700 KB in %{time_total}s, %{speed_download} bytes/s\n" $U/big.bin; cmp big www/big.bin && echo "same file"
+echo "--- the other domain"; $C -w "  [%{http_code}, certificate %{ssl_verify_result}]\n" ${U/ngrol/ngroq}/
 echo "--- second tunnel on this computer"; timeout 15 ngrol tcp 38917; echo "exit $?"
 echo "--- second computer"; cp -r .ngrol other; echo ffff > other/machine; NGROL_DIR=$HOME/other timeout 15 ngrol 38917; echo "exit $?"
 echo "--- 110 requests"; sleep $((62 - 10#$(date +%S))); for i in $(seq 110); do $C -o /dev/null -w "%{http_code}\n" $U/; done | sort | uniq -c
