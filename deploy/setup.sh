@@ -8,7 +8,7 @@ if [ "$(/opt/node/bin/node --version 2>/dev/null)" != $N ]; then
 fi
 id ngrol >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin ngrol
 sudo install -d -o root -g ngrol -m 750 /etc/ngrol; sudo test -s /etc/ngrol/key || { openssl rand 32 | sudo tee /etc/ngrol/key >/dev/null; }; sudo chown root:ngrol /etc/ngrol/key; sudo chmod 640 /etc/ngrol/key
-# the tunnel server's own certificate: the ngrol command trusts only this one
+# the tunnel server's own certificate: the ngroq command trusts only this one
 if ! sudo test -s /etc/frp/ca.key; then
   T=$(mktemp -d); ( cd $T; umask 077; openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 7300 -subj "/CN=ngrol tunnel CA" -keyout ca.key -out ca.crt 2>/dev/null )
   sudo install -o root -g root -m 600 $T/ca.key /etc/frp/ca.key; sudo install -o root -g root -m 644 $T/ca.crt /etc/frp/ca.crt; rm -rf $T
@@ -25,8 +25,8 @@ D=site/dl; mkdir -p $D; B=https://github.com/fatedier/frp/releases/download/v$V;
   for a in linux_amd64.tar.gz linux_arm64.tar.gz windows_amd64.zip; do f=frp_${V}_$a; [ -s $f ] || curl -fsSLO $B/$f; grep " $f\$" sums | sha256sum -c - ; done )
 for a in amd64 arm64; do tar xzOf $C/frp_${V}_linux_$a.tar.gz frp_${V}_linux_$a/frpc > $D/frpc-linux-$a; done
 python3 -c "import zipfile,sys; open('$D/frpc-windows-amd64.exe','wb').write(zipfile.ZipFile('$C/frp_${V}_windows_amd64.zip').read('frp_${V}_windows_amd64/frpc.exe'))"
-sudo cat /etc/frp/ca.crt > $D/ca.crt; cp client/ngrol.sh client/ngrol-run.ps1 client/ngrol.cmd $D/; cp client/install.sh client/install.ps1 site/
-( cd $D; sha256sum frpc-* ca.crt ngrol* > SHA256SUMS.txt )
+sudo cat /etc/frp/ca.crt > $D/ca.crt; cp client/ngrol.sh client/ngrol-run.ps1 client/ngroq.cmd $D/; cp client/install.sh client/install.ps1 site/
+( cd $D; sha256sum frpc-* ca.crt ngro* > SHA256SUMS.txt )
 sudo rm -rf /opt/ngrol.new; sudo mkdir /opt/ngrol.new; sudo cp server/*.js server/package.json /opt/ngrol.new/; sudo cp -r site /opt/ngrol.new/site
 [ ! -d server/site ] || sudo cp -r server/site/. /opt/ngrol.new/site/
 sudo chown -R root:root /opt/ngrol.new; sudo chmod -R u=rwX,go=rX /opt/ngrol.new; sudo rm -rf /opt/ngrol.old; [ ! -d /opt/ngrol ] || sudo mv /opt/ngrol /opt/ngrol.old; sudo mv /opt/ngrol.new /opt/ngrol

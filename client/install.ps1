@@ -1,12 +1,12 @@
-# Installs the ngrol command for this user: irm https://frpc.ngrol.de/install.ps1 | iex
+# Installs the ngroq command for this user: irm https://frpc.ngroq.de/install.ps1 | iex
 & {
   $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
   [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-  $b = 'https://frpc.ngrol.de/dl'; $d = Join-Path $env:LOCALAPPDATA 'ngrol'
+  $b = 'https://frpc.ngroq.de/dl'; $d = Join-Path $env:LOCALAPPDATA 'ngrol'
   New-Item -ItemType Directory -Force $d | Out-Null
   $sums = @{}
   (Invoke-RestMethod "$b/SHA256SUMS.txt") -split "`n" | ForEach-Object { if ($_ -match '^(\w{64})  (\S+)') { $sums[$Matches[2]] = $Matches[1] } }
-  $files = @(@('frpc-windows-amd64.exe', 'frpc.exe'), @('ca.crt', 'ca.crt'), @('ngrol-run.ps1', 'ngrol-run.ps1'), @('ngrol.cmd', 'ngrol.cmd'))
+  $files = @(@('frpc-windows-amd64.exe', 'frpc.exe'), @('ca.crt', 'ca.crt'), @('ngrol-run.ps1', 'ngrol-run.ps1'), @('ngroq.cmd', 'ngroq.cmd'))
   foreach ($f in $files) {
     $t = Join-Path $d ($f[1] + '.new')
     Invoke-WebRequest -UseBasicParsing "$b/$($f[0])" -OutFile $t
@@ -16,10 +16,10 @@
     Move-Item $t $to
   }
   Get-ChildItem $d -Filter '*.old' | Remove-Item -Force -ErrorAction SilentlyContinue
-  # Older names. No ngrol.ps1: PowerShell would start it instead of ngrol.cmd, and most PCs don't allow scripts.
-  Remove-Item "$d\tunnel.cmd", "$d\tunnel.ps1", "$d\ngrol.ps1" -ErrorAction SilentlyContinue
+  # Older names. No ngrol.ps1: PowerShell would start it instead of the command, and most PCs don't allow scripts.
+  Remove-Item "$d\tunnel.cmd", "$d\tunnel.ps1", "$d\ngrol.ps1", "$d\ngrol.cmd" -ErrorAction SilentlyContinue
   $p = [string][Environment]::GetEnvironmentVariable('Path', 'User')
   if (($p -split ';') -notcontains $d) { [Environment]::SetEnvironmentVariable('Path', ($p.TrimEnd(';') + ";$d").TrimStart(';'), 'User') }
   if (($env:Path -split ';') -notcontains $d) { $env:Path += ";$d" }
-  'Installed. Next: ngrol login <your token>'
+  'Installed. Next: ngroq login <your token>'
 }

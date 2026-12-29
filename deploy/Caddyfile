@@ -34,7 +34,7 @@ store.ngrol.de, apps.ngrol.de, store.ngroq.de, apps.ngroq.de {
 	}
 }
 
-# The website of the tunnel server, and what the ngrol command asks
+# The website of the tunnel server, and what the ngroq command asks
 frpc.ngrol.de, frpc.ngroq.de {
 	import safe
 	encode zstd gzip
@@ -75,3 +75,6 @@ ngroq.de, www.ngroq.de, frp.ngroq.de {
 	import /etc/caddy/frp-tls-ngroq.conf
 	import tunnel
 }
+
+# Services of other projects: one file each
+import /etc/caddy/sites/*.caddy

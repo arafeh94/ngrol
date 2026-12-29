@@ -1,4 +1,4 @@
-"""Builds dist/ngrol, the Windows app: ngrol.exe, the ngrol command, frp's own client and its licence.  python windows/build.py"""
+"""Builds dist/ngrol, the Windows app: ngroq.exe, the ngroq command, frp's own client and its licence.  python windows/build.py"""
 import hashlib, io, os, shutil, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT / "dist" / "ngrol"; CACHE = ROOT / "dist" / "cache"; V = "0.72.1"
@@ -12,5 +12,6 @@ z = zipfile.ZipFile(zip_)
 (OUT / "frpc.exe").write_bytes(z.read(f"frp_{V}_windows_amd64/frpc.exe")); (OUT / "frp-LICENSE.txt").write_bytes(z.read(f"frp_{V}_windows_amd64/LICENSE"))
 (OUT / "ca.crt").write_bytes(urllib.request.urlopen("https://frpc.ngrol.de/dl/ca.crt").read()); shutil.copy(ROOT / "client" / "ngrol-run.ps1", OUT)
 csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-subprocess.run([str(csc), "/nologo", "/optimize", "/target:exe", "/platform:anycpu", f"/win32icon:{ROOT / 'store' / 'icon.ico'}", f"/out:{OUT / 'ngrol.exe'}", str(ROOT / "windows" / "ngrol.cs")], check=True)
+subprocess.run([str(csc), "/nologo", "/optimize", "/target:exe", "/platform:anycpu", f"/win32icon:{ROOT / 'store' / 'icon.ico'}", f"/out:{OUT / 'ngroq.exe'}", str(ROOT / "windows" / "ngroq.cs")], check=True)
+shutil.copy(OUT / "ngroq.exe", OUT / "ngrol.exe")   # My Apps opens this one: an app's path in the store never changes
 print(*sorted(f"{f.name} {f.stat().st_size}" for f in OUT.iterdir()), sep="\n")

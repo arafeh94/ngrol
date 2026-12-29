@@ -1,6 +1,6 @@
 // The ngrol website. Everything on screen is built as text and elements, never as HTML strings.
 const app = document.getElementById('app'), say = document.getElementById('say');
-const brand = location.hostname.endsWith('ngroq.de') ? 'ngroq' : 'ngrol'; document.title = brand;   // the site has the name of its domain; the command is ngrol on both
+const brand = location.hostname.endsWith('ngroq.de') ? 'ngroq' : 'ngrol'; document.title = brand;   // the site has the name of its domain; the command is ngroq on both
 const SVG = 'http://www.w3.org/2000/svg';
 
 function el(tag, props = {}, ...kids) {
@@ -122,7 +122,7 @@ function connect(p) {
   const box = el('div'), seg = el('div.seg'), install = { Windows: ['Install, in PowerShell', `irm https://${p.home}/install.ps1 | iex`], Linux: ['Install', `curl -fsSL https://${p.home}/install.sh | sh`] };
   const step = (n, t, shown, get) => el('div.step', {}, el('p', {}, `${n}. ${t}`), el('div', {}, el('code', { tabindex: 0 }, shown), button('Copy', '', async b => copy(await get(), b))));
   const fill = () => { seg.replaceChildren(...['Windows', 'Linux'].map(o => el('button', { type: 'button', 'aria-pressed': String(o === os), onclick: () => { os = o; fill(); } }, o))); const [t, c] = install[os];
-    box.replaceChildren(step(1, t, c, () => c), step(2, 'Sign in with your token', `ngrol login ngr_${'•'.repeat(24)}`, async () => `ngrol login ${(await ask('me/token')).token}`), step(3, 'Open a port', 'ngrol 3000', () => 'ngrol 3000')); };
+    box.replaceChildren(step(1, t, c, () => c), step(2, 'Sign in with your token', `ngroq login ngr_${'•'.repeat(24)}`, async () => `ngroq login ${(await ask('me/token')).token}`), step(3, 'Open a port', 'ngroq 3000', () => 'ngroq 3000')); };
   fill(); const c = card('Connect a computer', seg, box, el('p.muted.phone', {}, 'Open this page on the computer you want to connect, and copy the commands.')); c.classList.add('connect-card'); return c;
 }
 // A page that keeps itself up to date: `fixed` parts are made once, the others are drawn again every few seconds.

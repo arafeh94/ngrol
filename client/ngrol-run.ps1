@@ -1,17 +1,17 @@
-# ngrol: a public address for a program on this computer.
+# ngroq: a public address for a program on this computer.
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-$HomeUrl = 'https://frpc.ngrol.de'
+$HomeUrl = 'https://frpc.ngroq.de'
 $Dir = if ($env:NGROL_DIR) { $env:NGROL_DIR } else { Join-Path $env:LOCALAPPDATA 'ngrol' }
 
 $Here = $PSScriptRoot   # the programs are beside this file; the token and the settings are in $Dir
 
 function Stop-With($t) { [Console]::Error.WriteLine($t); exit 1 }
 function Show-Usage {
-  'ngrol login <token>           sign in on this computer (once)'
-  'ngrol 3000                    public https address for localhost:3000'
-  'ngrol tcp 22                  public TCP address for port 22'
-  'ngrol logout                  forget the token on this computer'
+  'ngroq login <token>           sign in on this computer (once)'
+  'ngroq 3000                    public https address for localhost:3000'
+  'ngroq tcp 22                  public TCP address for port 22'
+  'ngroq logout                  forget the token on this computer'
   ''
   '  --password                  ask visitors for a password (web only)'
   '  --name <name>               another name, if your account allows it (web only)'
@@ -20,7 +20,7 @@ function Show-Usage {
 function Stop-Tunnel { Get-CimInstance Win32_Process -Filter "ParentProcessId = $PID AND Name = 'frpc.exe'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force } }
 # The token is kept encrypted for this Windows user.
 function Read-Token {
-  if (-not (Test-Path "$Dir\token")) { Stop-With 'Sign in first: ngrol login <token>' }
+  if (-not (Test-Path "$Dir\token")) { Stop-With 'Sign in first: ngroq login <token>' }
   $s = (Get-Content -Raw "$Dir\token").Trim() | ConvertTo-SecureString
   (New-Object Net.NetworkCredential('', $s)).Password
 }
@@ -38,7 +38,7 @@ $a = @($args)
 if ($a.Count -eq 1 -and $a[0] -eq '--ask') {   # opened from the Start menu or My Apps: ask instead of explaining
   if (-not (Test-Path "$Dir\token")) {
     "Your token is on $HomeUrl"
-    $t = (Read-Host 'Token').Trim() -replace '^ngrol login\s+'
+    $t = (Read-Host 'Token').Trim() -replace '^ngro[lq] login\s+'
     if (-not $t) { exit 1 }
     & "$Here\ngrol-run.ps1" login $t; if ($LASTEXITCODE) { exit 1 }
   }
@@ -49,7 +49,7 @@ if (-not $a.Count) { Show-Usage; exit 0 }
 New-Item -ItemType Directory -Force $Dir | Out-Null
 switch ($a[0]) {
   'login' {
-    if ($a.Count -ne 2 -or $a[1] -notmatch '^[\w-]+$') { Stop-With 'Use: ngrol login <token>' }
+    if ($a.Count -ne 2 -or $a[1] -notmatch '^[\w-]+$') { Stop-With 'Use: ngroq login <token>' }
     $me = Get-Account $a[1]
     ConvertTo-SecureString $a[1] -AsPlainText -Force | ConvertFrom-SecureString | Set-Content "$Dir\token"
     if (-not (Test-Path "$Dir\machine")) { [guid]::NewGuid().ToString('N') | Set-Content "$Dir\machine" }

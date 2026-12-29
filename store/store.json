@@ -1,8 +1,8 @@
 {
   "package": "com.arafeh.ngrol",
-  "name": "ngrol",
+  "name": "ngroq",
   "tagline": "A public address for your program",
-  "description": "Gives a program on your PC its own https address on frp.ngrol.de, so others can open it while it runs. Includes frpc. You need an invite from the owner of the server.",
+  "description": "Gives a program on your PC its own https address on frp.ngroq.de, so others can open it while it runs. Includes frpc. You need an invite from the owner of the server.",
   "category": "Tools",
   "color": "#1F3F7A",
   "windows": {

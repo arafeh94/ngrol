@@ -1,4 +1,4 @@
-// Two doors: `inside` (frp and Caddy, this machine only) and `outside` (the website and the ngrol command).
+// Two doors: `inside` (frp and Caddy, this machine only) and `outside` (the website and the ngroq command).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';

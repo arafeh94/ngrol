@@ -1,5 +1,5 @@
-// ngrol.exe: starts the ngrol command (ngrol-run.ps1 beside it). Opened without a command it asks for what it needs,
-// and it puts itself on the PATH so that `ngrol 3000` works in every new terminal.
+// ngroq.exe: starts the ngroq command (ngrol-run.ps1 beside it). Opened without a command it asks for what it needs,
+// and it puts itself on the PATH so that `ngroq 3000` works in every new terminal.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -8,11 +8,11 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("ngrol")]
-[assembly: AssemblyProduct("ngrol")]
+[assembly: AssemblyTitle("ngroq")]
+[assembly: AssemblyProduct("ngroq")]
 [assembly: AssemblyDescription("A public address for a program on this computer")]
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 static class Program {
     [DllImport("kernel32.dll")] static extern uint GetConsoleProcessList(uint[] ids, uint count);
@@ -22,7 +22,8 @@ static class Program {
         var here = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
         var own = GetConsoleProcessList(new uint[4], 4) == 1;      // this window was opened only for us
         try { File.Delete(Path.Combine(here, "ngrol.ps1")); } catch (Exception) { }   // from 1.0.1: PowerShell would start it instead of this program
-        if (args.Length == 0 && own) { try { AddToPath(here); } catch (Exception e) { Console.Error.WriteLine("The ngrol command could not be added to your terminal: " + e.Message); } args = new[] { "--ask" }; Console.Title = "ngrol"; }
+        try { var menu = Environment.GetFolderPath(Environment.SpecialFolder.Programs); if (File.Exists(Path.Combine(menu, "ngroq.lnk"))) File.Delete(Path.Combine(menu, "ngrol.lnk")); } catch (Exception) { }   // its earlier name in the Start menu
+        if (args.Length == 0 && own) { try { AddToPath(here); } catch (Exception e) { Console.Error.WriteLine("The ngroq command could not be added to your terminal: " + e.Message); } args = new[] { "--ask" }; Console.Title = "ngroq"; }
         Console.CancelKeyPress += (s, e) => e.Cancel = true;       // Ctrl+C is for the tunnel; we wait until it has ended
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
             "-NoProfile -ExecutionPolicy Bypass -File " + string.Join(" ", new[] { Path.Combine(here, "ngrol-run.ps1") }.Concat(args).Select(Quote))) { UseShellExecute = false };

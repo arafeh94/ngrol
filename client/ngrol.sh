@@ -1,13 +1,13 @@
 #!/bin/sh
-# ngrol: a public address for a program on this computer.
+# ngroq: a public address for a program on this computer.
 set -eu
-HOME_URL="${NGROL_URL:-https://frpc.ngrol.de}"; DIR="${NGROL_DIR:-$HOME/.ngrol}"
+HOME_URL="${NGROL_URL:-https://frpc.ngroq.de}"; DIR="${NGROL_DIR:-$HOME/.ngrol}"
 die() { echo "$1" >&2; exit 1; }
 usage() { cat <<'T'
-ngrol login <token>           sign in on this computer (once)
-ngrol 3000                    public https address for localhost:3000
-ngrol tcp 22                  public TCP address for port 22
-ngrol logout                  forget the token on this computer
+ngroq login <token>           sign in on this computer (once)
+ngroq 3000                    public https address for localhost:3000
+ngroq tcp 22                  public TCP address for port 22
+ngroq logout                  forget the token on this computer
 
   --password                  ask visitors for a password (web only)
   --name <name>               another name, if your account allows it (web only)
@@ -23,7 +23,7 @@ account() {
 [ $# -gt 0 ] || { usage; exit 0; }
 umask 077; mkdir -p "$DIR"
 case $1 in
-  login) [ $# -eq 2 ] || die "Use: ngrol login <token>"
+  login) [ $# -eq 2 ] || die "Use: ngroq login <token>"
     case $2 in *[!A-Za-z0-9_-]*) die "That doesn't look like a token.";; esac
     printf %s "$2" > "$DIR/token"; printf 'Authorization: Bearer %s' "$2" > "$DIR/header"
     [ -s "$DIR/machine" ] || od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$DIR/machine"
@@ -44,7 +44,7 @@ while [ $# -gt 0 ]; do case $1 in
     [ -n "$NGROL_PASSWORD" ] || die "The password is empty."; case $NGROL_PASSWORD in *[\"\\]*) die "The password can't contain \" or \\.";; esac;;
   *) die "Unknown option: $1";; esac; done
 [ "$KIND" = http ] || [ -z "$WANT$EXPECTS$NGROL_PASSWORD" ] || die "Those options are for web addresses only."
-[ -s "$DIR/token" ] || die "Sign in first: ngrol login <token>"
+[ -s "$DIR/token" ] || die "Sign in first: ngroq login <token>"
 account
 if [ "$KIND" = tcp ]; then ADDRESS=$TCP; else ADDRESS="https://${WANT:-$NAME}.$ZONE"; fi
 CONF="$DIR/run-$$.toml"; PIPE="$DIR/run-$$.log"; PID=

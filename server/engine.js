@@ -47,15 +47,15 @@ export class Engine {
       const f = { Login: this.login, NewProxy: this.newAddress, CloseProxy: this.closed, NewUserConn: this.visitor, NewWorkConn: this.known, Ping: this.known }[op];
       if (!f) throw new Error('This is not allowed here.');
       const content = await f.call(this, c); return content ? { reject: false, unchange: false, content } : { reject: false, unchange: true };
-    } catch (e) { return { reject: true, reject_reason: op === 'Login' ? `ngrol: ${e.message}` : e.message }; }   // the ngrol command stops when it reads "ngrol:"
+    } catch (e) { return { reject: true, reject_reason: op === 'Login' ? `ngrol: ${e.message}` : e.message }; }   // the ngroq command stops when it reads "ngrol:"
   }
   // Two logins of one person at the same moment must not both see "nobody is connected".
   login(c) { const token = sha(String(c.metas?.token ?? '')), before = this.pending.get(token) ?? Promise.resolve(), mine = before.catch(() => {}).then(() => this.signIn(c)); this.pending.set(token, mine); mine.catch(() => {}).finally(() => { if (this.pending.get(token) === mine) this.pending.delete(token); }); return mine; }
   async signIn(c) {
-    const p = this.store.byToken(c.metas?.token); if (!p) throw new Error('This token is not valid. Run "ngrol login" with your token.');
+    const p = this.store.byToken(c.metas?.token); if (!p) throw new Error('This token is not valid. Run "ngroq login" with your token.');
     if (this.shut.has(c.run_id)) throw new Error('This tunnel was closed on the website.');
     const no = this.why(p); if (no) throw new Error(no);
-    if (c.user !== p.name) throw new Error('Your account has changed. Run "ngrol login" again.');
+    if (c.user !== p.name) throw new Error('Your account has changed. Run "ngroq login" again.');
     const open = new Map((await this.sys.open(`sport = :${this.frpPort}`)).map(o => [o.peer, o])), machine = String(c.metas.machine ?? '').slice(0, 64);
     const again = c.run_id && this.live.get(c.run_id); const same = again?.person === p.id ? again : null;
     const others = [];
